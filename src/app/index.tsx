@@ -5,7 +5,7 @@
 // Pure black / white / charcoal only — no neon accent (Vipul override).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Polyline, Line as SvgLine } from 'react-native-svg';
 import { LayoutGrid, CalendarDays, BarChart3, MessageCircle, SlidersHorizontal, Plus, Search,
   ChevronRight, ArrowLeft, Check, Send, Camera, Timer, Settings, Dumbbell, Users, Utensils,
   BookOpen, Play, Pause, Trophy, Flame, Wind, TriangleAlert, X, Gift, UserPlus, Copy, Share2, Coins, Zap, HeartHandshake, Shuffle, TrendingUp, Clock3 } from 'lucide-react';
@@ -16,9 +16,9 @@ import { XP_CHEER, XP_MEAL, XP_ONBOARDING, badgeEarned, leaderboard as buildLead
 import { loadState, saveState } from '../services/storage';
 import { useFonts } from 'expo-font';
 import { EXERCISE_DETAILS } from '../data/exercises';
-import { ACTIVATION, EX_ACTIVATION, EX_FORM, EX_PHOTO, FRIEND_LIFTS, LIBRARY, MUSCLES, PHOTOS, ROUTINES, emptySets, kgHistory, type LibExercise, type SetLog } from '../data/library';
+import { ACTIVATION, EX_ACTIVATION, EX_FORM, FRIEND_LIFTS, LIBRARY, MUSCLES, PHOTOS, ROUTINES, emptySets, kgHistory, type LibExercise, type SetLog } from '../data/library';
 import { PORTIONS, estimateMealFromPhoto, mealTotals, type FoodItem } from '../services/mealVision';
-import { Figure3D, AnimatedForm, PoseFigure } from '../components/figures';
+import { ExerciseScene, ExerciseThumb, MuscleIcon } from '../components/ExerciseScene';
 import { estimateMuscleChange } from '../services/muscleEstimate';
 import { QUICK_PROMPTS, askCoach } from '../services/coach';
 
@@ -156,6 +156,40 @@ function KgGraph({ values, labels }: { values: number[]; labels?: string[] }) {
         </View>
       ))}
     </View>
+  );
+}
+
+// Lyfta-style line chart (body weight / strength trend).
+function LineChart({ values, unit }: { values: number[]; unit: string }) {
+  const W = 320, H = 120, min = Math.min(...values), max = Math.max(...values);
+  const span = Math.max(1, max - min);
+  const pts = values.map((v, i) => [18 + (i * (W - 36)) / Math.max(1, values.length - 1),
+    H - 18 - ((v - min) / span) * (H - 44)] as const);
+  return (
+    <View>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        {[0.25, 0.55, 0.85].map((f) => (
+          <SvgLine key={f} x1={10} y1={H * f} x2={W - 10} y2={H * f} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />))}
+        <Polyline points={pts.map((q) => q.join(',')).join(' ')} fill="none"
+          stroke="#FFFFFF" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+        {pts.map((q, i) => (
+          <Circle key={i} cx={q[0]} cy={q[1]} r={i === pts.length - 1 ? 6 : 3.5}
+            fill={i === pts.length - 1 ? '#FF3B1F' : '#FFFFFF'} />))}
+      </Svg>
+      <View style={s.rowBetween}>
+        <Text style={s.rowFine}>{values[0]} {unit}</Text>
+        <Text style={[s.rowFine, { color: '#FFFFFF', fontWeight: '800' }]}>{values[values.length - 1]} {unit} · latest</Text>
+      </View>
+    </View>
+  );
+}
+function Spark({ values }: { values: number[] }) {
+  const W = 62, H = 36, min = Math.min(...values), max = Math.max(...values), span = Math.max(1, max - min);
+  const pts = values.map((v, i) => `${4 + (i * (W - 8)) / Math.max(1, values.length - 1)},${H - 5 - ((v - min) / span) * (H - 12)}`).join(' ');
+  return (
+    <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+      <Polyline points={pts} fill="none" stroke="#FF7A00" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+    </Svg>
   );
 }
 // Per-exercise muscle activation: kaha sabse zyada activation hota hai.
@@ -541,14 +575,14 @@ export default function App() {
         <View style={{ width: 44 }} />
       </View>
       <Text style={s.detailTitle}>{r.name}</Text>
-      <Text style={s.body}>Tap any exercise for 3D form, muscle activation and your kg graph.</Text>
+      <Text style={s.body}>Tap any exercise — see the machine, how to do it, muscle highlighted, your kg graph.</Text>
       <Text style={s.sectionLabel}>Exercises</Text>
       <Card style={{ paddingVertical: 6 }}>
         {exs.map((ex, i) => { const doneSets = (logs[ex.id] || []).filter((x) => x.done).length;
           const totalSets = (logs[ex.id] || emptySets(ex)).length; return (
           <Pressable key={ex.id} onPress={() => setLibDetail(ex.id)}
             style={[s.listRow, i === exs.length - 1 && { borderBottomWidth: 0 }]}>
-            <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.exPhoto} resizeMode="cover" />
+            <ExerciseThumb id={ex.id} size={72} />
             <View style={{ flex: 1 }}>
               <Text style={s.rowName}>{ex.name}</Text>
               <Text style={s.rowSub}>{ex.muscle} · {ex.equipment} · {EX_ACTIVATION[ex.id]?.[0]?.[0]} {EX_ACTIVATION[ex.id]?.[0]?.[1]}% activation</Text>
@@ -581,10 +615,8 @@ export default function App() {
         <Text style={s.rowName}>PR {prs[ex.id] ?? ex.pr} kg</Text>
       </View>
       <Text style={s.detailTitle}>{ex.name}</Text>
-      <Text style={s.sectionLabel}>3D form animation</Text>
-      <Card style={{ padding: 8 }}><Figure3D height={260} intensity={1} /></Card>
-      <Text style={s.fine}>3D animation — watch joint path and depth before you lift.</Text>
-      <Card><AnimatedForm poses={EXERCISE_DETAILS[ex.detailIdx ?? 1].poses} /></Card>
+      <Text style={s.sectionLabel}>How to do it — {ex.equipment}</Text>
+      <Card style={{ padding: 10 }}><ExerciseScene id={ex.id} name={ex.name} /></Card>
       <Text style={s.sectionLabel}>Muscles — sabse zyada activation kahan</Text>
       <Card>
         <MuscleMap primary={[(EX_ACTIVATION[ex.id]?.[0]?.[0] as string) || ex.muscle]}
@@ -618,7 +650,6 @@ export default function App() {
           <Plus size={15} color={C.sub} /><Text style={s.addSetText}>Add set</Text></Pressable>
         <Text style={s.fine}>{setsFor(ex).filter((x) => x.done).length}/{setsFor(ex).length} sets done — tick a set and today's kg bar updates below.</Text>
       </Card>
-      <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.heroPhoto} resizeMode="cover" />
       <Text style={s.sectionLabel}>Kg lifted — last 6 sessions</Text>
       <Card>
         <View style={s.rowBetween}><Text style={s.cardTitle}>Top set</Text>
@@ -691,9 +722,7 @@ export default function App() {
         {ex.muscles.map((m) => <View key={m} style={s.chip}><Text style={s.chipText}>{m}</Text></View>)}
         <View style={s.chip}><Text style={[s.chipText, { color: C.accent }]}>+{ex.xp} XP</Text></View>
       </View>
-      <Card style={{ padding: 8 }}><Figure3D height={240} intensity={detailIdx === 3 ? 0.5 : 1} /></Card>
-      <Text style={s.fine}>3D form — watch the depth and joint path.</Text>
-      <Card><AnimatedForm poses={ex.poses} /></Card>
+      <Card style={{ padding: 10 }}><ExerciseScene id={['squat','wall-push','bridge','march'][detailIdx]} name={ex.name} /></Card>
       <Text style={s.sectionLabel}>How to do it</Text>
       <Card style={{ paddingVertical: 6 }}>
         {ex.form.map((step, i) => (
@@ -774,7 +803,7 @@ export default function App() {
             <View style={s.rowBetween}>
               <Pressable onPress={() => setLibDetail(ex.id)}>
                 <Text style={s.exTitle}>{ex.name}</Text>
-                <Text style={s.rowFine}>{ex.muscle} · {ex.equipment} · PR {prs[ex.id] ?? ex.pr} kg · tap for 3D form + activation</Text>
+                <Text style={s.rowFine}>{ex.muscle} · {ex.equipment} · PR {prs[ex.id] ?? ex.pr} kg · tap for machine guide + activation</Text>
               </Pressable>
               <Trophy size={17} color={C.faint} />
             </View>
@@ -841,8 +870,10 @@ export default function App() {
           placeholderTextColor={C.faint} style={s.searchInput} /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {MUSCLES.map((m) => (
-          <Pressable key={m} onPress={() => setMuscleFilter(m)} style={[s.chip, muscleFilter === m && s.chipOn]}>
-            <Text style={[s.chipText, muscleFilter === m && { color: '#000' }]}>{m}</Text></Pressable>
+          <Pressable key={m} onPress={() => setMuscleFilter(m)}
+            style={[s.muscleFilter, muscleFilter === m && s.muscleFilterOn]}>
+            <MuscleIcon muscle={m} active={muscleFilter === m} />
+            <Text style={[s.muscleFilterText, muscleFilter === m && { color: '#FFFFFF' }]}>{m}</Text></Pressable>
         ))}
       </ScrollView>
       <Card style={{ paddingVertical: 6 }}>
@@ -850,7 +881,7 @@ export default function App() {
           <Pressable key={ex.id}
             onPress={() => { setShowLibrary(false); setLibDetail(ex.id); }}
             style={[s.listRow, i === libFiltered.length - 1 && { borderBottomWidth: 0 }]}>
-            <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.exPhoto} resizeMode="cover" />
+            <ExerciseThumb id={ex.id} size={72} />
             <View style={{ flex: 1 }}>
               <Text style={s.rowName}>{ex.name}</Text>
               <Text style={s.rowSub}>{ex.muscle} · {ex.equipment}</Text>
@@ -860,7 +891,7 @@ export default function App() {
           </Pressable>
         ))}
       </Card>
-      <Text style={s.fine}>Tap any exercise for photo, 3D form, muscle activation and kg graph.</Text>
+      <Text style={s.fine}>Every card shows its own machine and highlighted muscle. Tap for the full guide.</Text>
     </ScrollView>
   );
 
@@ -1164,7 +1195,7 @@ export default function App() {
               <MuscleMap primary={act.primary} secondary={act.secondary} />
               <Text style={s.body}>{act.note}</Text>
               <Text style={s.fine}>Tap play, log every set — volume (sets × reps × weight) adds up live.</Text>
-              <GhostButton label={`See ${r.exerciseIds.length} exercises — Peck Deck, Cable Fly, 3D form`} onPress={() => setRoutineDetail(r.id)} />
+              <GhostButton label={`See ${r.exerciseIds.length} exercises — Peck Deck, Cable Fly, machine guides`} onPress={() => setRoutineDetail(r.id)} />
             </Card> ); })()}
           <View style={s.grid2}>
             <Pressable style={{ flex: 1 }} onPress={() => setRoutineDetail('r1')}>
@@ -1369,6 +1400,72 @@ export default function App() {
               ))}
             </View>
           </Card>
+          <Text style={s.sectionLabel}>Body weight trend</Text>
+          <Card>
+            <View style={s.rowBetween}>
+              <View><Text style={s.cardTitle}>Body weight</Text>
+                <Text style={s.rowSub}>{weights.length ? `${weights.length} logs · real entries` : 'Log below — chart builds from your entries'}</Text></View>
+              <Text style={s.hugeNum}>{bodyKg ? bodyKg : '—'} <Text style={s.hugeUnit}>kg</Text></Text>
+            </View>
+            {weights.length >= 2
+              ? <LineChart values={weights.map((w) => w.kg)} unit="kg" />
+              : <Text style={s.fine}>Add two weight logs and your trend line appears here, Lyfta-style.</Text>}
+          </Card>
+          <Text style={s.sectionLabel}>Strength — PR per exercise</Text>
+          <Card style={{ paddingVertical: 6 }}>
+            {['bench', 'lat-pull', 'leg-press', 'peck-deck', 'pushdown'].map((id, i, arr) => {
+              const ex = LIBRARY.find((e) => e.id === id)!;
+              const hist = kgHistory(ex);
+              return (
+                <Pressable key={id} onPress={() => setLibDetail(id)}
+                  style={[s.listRow, i === arr.length - 1 && { borderBottomWidth: 0 }]}>
+                  <ExerciseThumb id={id} size={48} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowName}>{ex.name}</Text>
+                    <Text style={s.rowSub}>{ex.muscle} · top set {hist[hist.length - 1]} kg</Text>
+                  </View>
+                  <Spark values={hist} />
+                  <View style={{ alignItems: 'flex-end', minWidth: 64 }}>
+                    <Text style={s.bigNum}>{prs[id] ?? ex.pr}</Text>
+                    <Text style={s.rowFine}>PR kg</Text>
+                  </View>
+                </Pressable> );
+            })}
+          </Card>
+          <Text style={s.sectionLabel}>Muscle volume distribution</Text>
+          <Card>
+            {(() => {
+              const vol: Record<string, number> = {};
+              Object.entries(logs).forEach(([id, sets]) => {
+                const ex = LIBRARY.find((e) => e.id === id); if (!ex) return;
+                const v = sets.filter((x) => x.done).reduce((a, x) => a + (parseFloat(x.weight) || 0) * (parseFloat(x.reps) || 0), 0);
+                if (v > 0) vol[ex.muscle] = (vol[ex.muscle] || 0) + v;
+              });
+              const real = Object.keys(vol).length > 0;
+              const rows = real ? Object.entries(vol).sort((a, b) => b[1] - a[1])
+                : [['Chest', 4200], ['Back', 3600], ['Legs', 5100], ['Arms', 1800], ['Shoulders', 1500]] as [string, number][];
+              const max = Math.max(...rows.map((r) => r[1]), 1);
+              const total = rows.reduce((a, r) => a + r[1], 0);
+              return (<>
+                <Text style={s.fine}>{real ? 'From your logged sets this week.' : 'Planned split volume — log sets and this becomes your real distribution.'}</Text>
+                {rows.map(([m, v]) => (
+                  <View key={m} style={{ gap: 5, marginTop: 12 }}>
+                    <View style={s.rowBetween}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                        <MuscleIcon muscle={m} active />
+                        <Text style={s.rowName}>{m}</Text>
+                      </View>
+                      <Text style={s.rowSub}>{Math.round(v).toLocaleString()} kg · {Math.round((v / total) * 100)}%</Text>
+                    </View>
+                    <View style={s.actTrack}><View style={[s.actFill,
+                      { width: `${(v / max) * 100}%`, backgroundColor: '#FF3B1F' }]} /></View>
+                  </View>
+                ))}
+              </>);
+            })()}
+          </Card>
+          <Text style={s.sectionLabel}>Streak calendar — real dates</Text>
+          {dotCalendar}
           <Text style={s.sectionLabel}>Weight log</Text>
           <Card>
             {weights.length ? <View style={s.chartRow}>
@@ -1739,7 +1836,7 @@ const s = StyleSheet.create({
   setRowDone: { backgroundColor: 'rgba(255,255,255,0.06)' },
   setNum: { color: C.text, fontFamily: BODY, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   prevText: { color: C.faint, fontFamily: BODY, fontSize: 12, fontWeight: '600' },
-  setInput: { backgroundColor: C.card3, borderRadius: 10, color: C.text, fontFamily: BODY,
+  setInput: { minWidth: 0, backgroundColor: C.card3, borderRadius: 10, color: C.text, fontFamily: BODY,
     fontSize: 15, fontWeight: '700', textAlign: 'center', paddingVertical: 10 },
   doneBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center' },
   doneBtnOn: { backgroundColor: C.accent },
@@ -1786,6 +1883,10 @@ const s = StyleSheet.create({
   heroCaption: { position: 'absolute', left: 18, bottom: 16, color: '#FFFFFF', fontFamily: DISPLAY,
     fontSize: 24, fontWeight: '600', letterSpacing: 0.4, textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
   exPhoto: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.card3 },
+  muscleFilter: { alignItems: 'center', gap: 3, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 18,
+    backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  muscleFilterOn: { borderColor: '#FF3B1F', backgroundColor: C.card3 },
+  muscleFilterText: { color: C.sub, fontSize: 11.5, fontWeight: '700' },
   gameStrip: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   coachPanel: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg,
     zIndex: 8, paddingHorizontal: 18, paddingTop: 56, paddingBottom: 28 },
