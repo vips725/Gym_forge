@@ -2,7 +2,7 @@
 // Design: Lyfta-style gym log (Vipul's reference) — pure black, charcoal
 // rounded cards, huge white numbers, ring progress, dot calendar, minimal
 // line icons. Landing keeps his editorial "THE GRIND NEVER STOPS" screen.
-// Lime (#B7FF00, SKG guide) is a tiny accent only.
+// Pure black / white / charcoal only — no neon accent (Vipul override).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -22,7 +22,7 @@ import { estimateMuscleChange } from '../services/muscleEstimate';
 import { QUICK_PROMPTS, askCoach } from '../services/coach';
 
 const C = { bg: '#000000', card: '#17171A', card2: '#1E1E22', card3: '#26262C',
-  lime: '#B7FF00', limeText: '#101800', text: '#FFFFFF', sub: '#9B9BA1', faint: '#5F5F66',
+  accent: '#FFFFFF', accentText: '#000000', text: '#FFFFFF', sub: '#9B9BA1', faint: '#5F5F66',
   line: 'rgba(255,255,255,0.07)' };
 const DISPLAY = Platform.OS === 'web' ? 'Oswald, "Arial Narrow", sans-serif' : undefined;
 const BODY = Platform.OS === 'web' ? 'Manrope, system-ui, sans-serif' : undefined;
@@ -43,6 +43,16 @@ const WEEK_PLAN = [
 const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const pad = (n: number) => String(n).padStart(2, '0');
 const lbs = (kg: number) => Math.round(kg * 2.20462);
+// Real-time calendar helpers — everything derives from the actual today.
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const TODAY = new Date(); const TODAY_ISO = isoOf(TODAY);
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const fmtDay = (d: Date) => `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+// Monday-start week containing today, with real dates.
+const weekDates = () => { const mon = new Date(TODAY); const shift = (TODAY.getDay() + 6) % 7;
+  mon.setDate(TODAY.getDate() - shift);
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; }); };
 
 // Lyfta ring: thin white arc on dark track, number in the middle.
 function Ring({ value, size = 74, label }: { value: number; size?: number; label: string }) {
@@ -61,9 +71,9 @@ function Ring({ value, size = 74, label }: { value: number; size?: number; label
 }
 function Card({ children, style }: any) { return <View style={[s.card, style]}>{children}</View>; }
 function Label({ children }: any) { return <Text style={s.label}>{children}</Text>; }
-function Bar({ value, lime }: { value: number; lime?: boolean }) {
+function Bar({ value }: { value: number }) {
   return <View style={s.barTrack}><View style={[s.barFill, { width: `${Math.min(100, Math.max(0, value * 100))}%`,
-    backgroundColor: lime ? C.lime : '#FFFFFF' }]} /></View>;
+    backgroundColor: '#FFFFFF' }]} /></View>;
 }
 function MainButton({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} style={({ pressed }) => [s.mainBtn, pressed && { opacity: 0.85 }]}>
@@ -113,9 +123,14 @@ function MuscleMap({ primary, secondary }: { primary: string[]; secondary: strin
       </View>
       <View style={{ flex: 1, gap: 10 }}>
         <Text style={s.rowFine}>PRIMARY — FULL ACTIVATION</Text>
-        {primary.map((m) => <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' }} />
-          <Text style={s.rowName}>{m}</Text></View>)}
+        {primary.map((m, i) => <View key={m} style={{ gap: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' }} />
+            <Text style={[s.rowName, { flex: 1 }]}>{m}</Text>
+            <Text style={s.rowFine}>{100 - i * 12}%</Text>
+          </View>
+          <View style={s.actTrack}><View style={[s.actFill, { width: `${100 - i * 12}%` }]} /></View>
+        </View>)}
         <Text style={[s.rowFine, { marginTop: 6 }]}>SECONDARY — SUPPORT</Text>
         {secondary.map((m) => <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#6E6E76' }} />
@@ -138,7 +153,11 @@ export default function App() {
   const [cheered, setCheered] = useState<string[]>([]); const [nudged, setNudged] = useState<string[]>([]);
   const [meals, setMeals] = useState<{ name: string; kcal: number }[]>([]);
   const [customMeal, setCustomMeal] = useState(''); const [customKcal, setCustomKcal] = useState('');
-  const [doneToday, setDoneToday] = useState(false); const [toast, setToast] = useState('');
+  const [doneToday, setDoneToday] = useState(false);
+  const [completedDates, setCompletedDates] = useState<string[]>([]);
+  const [streakIntro, setStreakIntro] = useState<number | null>(null);
+  const [introCount, setIntroCount] = useState(0);
+  const introAnim = useRef(new Animated.Value(0)).current; const [toast, setToast] = useState('');
   const [detailIdx, setDetailIdx] = useState<number | null>(null);
   const [restLeft, setRestLeft] = useState(0); const [restTotal, setRestTotal] = useState(60);
   const [chat, setChat] = useState<ChatMsg[]>(SEED_CHAT); const [chatInput, setChatInput] = useState('');
@@ -178,23 +197,31 @@ export default function App() {
     const saved = loadState();
     if (saved) { setName(saved.name); setGoal(saved.goal); setXp(saved.xp); setStreak(saved.streak);
       setCheckins(saved.checkins); setCheers(saved.cheers); setCheered(saved.cheered);
-      setNudged(saved.nudged); setDoneToday(saved.doneToday); setMeals(saved.meals); setOnboarded(true); }
+      setNudged(saved.nudged); setCompletedDates(saved.completedDates || []);
+      setDoneToday((saved.completedDates || []).includes(TODAY_ISO)); setMeals(saved.meals); setOnboarded(true); }
     try { const raw = localStorage.getItem('gymforge-body-photos');
       if (raw) setBodyPhotos(JSON.parse(raw)); } catch {}
   }, []);
   useEffect(() => { if (!onboarded) return;
-    saveState({ name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals });
+    saveState({ name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates });
     try { const em = localStorage.getItem('gymforge-session');
       if (em) { const all = accounts(); if (all[em]) {
-        all[em].state = { name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals };
+        all[em].state = { name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates };
         localStorage.setItem('gymforge-accounts', JSON.stringify(all)); } } } catch {}
-  }, [onboarded, name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals]);
+  }, [onboarded, name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates]);
   useEffect(() => { if (restLeft <= 0) return;
     const id = setTimeout(() => setRestLeft(restLeft - 1), 1000); return () => clearTimeout(id); }, [restLeft]);
   useEffect(() => { if (!sessionStart) return;
     const id = setInterval(() => setSessionSec(Math.floor((Date.now() - sessionStart) / 1000)), 1000);
     return () => clearInterval(id); }, [sessionStart]);
 
+  const playStreakIntro = (value: number) => { setStreakIntro(value); setIntroCount(0);
+    introAnim.setValue(0);
+    Animated.timing(introAnim, { toValue: 1, duration: 1400, useNativeDriver: false }).start();
+    const steps = Math.max(1, value); let i = 0;
+    const id = setInterval(() => { i += 1; setIntroCount(Math.min(value, i));
+      if (i >= steps) clearInterval(id); }, Math.max(60, 1100 / steps));
+    setTimeout(() => setStreakIntro(null), 2400); };
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2600); };
   const gainXp = (n: number) => { setXp((x) => x + n);
     Animated.sequence([Animated.timing(pop, { toValue: 1.15, duration: 150, useNativeDriver: true }),
@@ -202,7 +229,7 @@ export default function App() {
   const hashPw = (str: string) => { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return String(h); };
   const accounts = (): Record<string, any> => { try { return JSON.parse(localStorage.getItem('gymforge-accounts') || '{}'); } catch { return {}; } };
   const freshUser = () => { setXp(0); setStreak(0); setCheckins(0); setCheers(0); setCheered([]);
-    setNudged([]); setDoneToday(false); setMeals([]); setHistory([]); setLogs({}); setWeights([]); };
+    setNudged([]); setDoneToday(false); setCompletedDates([]); setMeals([]); setHistory([]); setLogs({}); setWeights([]); };
   const submitAuth = () => {
     const em = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setAuthError('Enter a valid email address.'); return; }
@@ -212,10 +239,10 @@ export default function App() {
     if (authMode === 'create') {
       if (all[em]) { setAuthError('Account already exists. Switch to Log in.'); return; }
       all[em] = { name: name.trim(), goal, pw: hashPw(password),
-        state: { name: name.trim(), goal, xp: 0, streak: 0, checkins: 0, cheers: 0, cheered: [], nudged: [], doneToday: false, meals: [] } };
+        state: { name: name.trim(), goal, xp: 0, streak: 0, checkins: 0, cheers: 0, cheered: [], nudged: [], doneToday: false, meals: [], completedDates: [] } };
       localStorage.setItem('gymforge-accounts', JSON.stringify(all));
       localStorage.setItem('gymforge-session', em);
-      freshUser(); setOnboarded(true); setStage('app');
+      freshUser(); setOnboarded(true); setStage('app'); playStreakIntro(0);
       showToast('ACCOUNT CREATED · DAY 01 STARTS NOW');
     } else {
       const acc = all[em];
@@ -223,15 +250,16 @@ export default function App() {
       localStorage.setItem('gymforge-session', em);
       const st = acc.state;
       setName(st.name); setGoal(st.goal); setXp(st.xp); setStreak(st.streak); setCheckins(st.checkins);
-      setCheers(st.cheers); setCheered(st.cheered); setNudged(st.nudged); setDoneToday(st.doneToday); setMeals(st.meals);
-      setOnboarded(true); setStage('app'); showToast(`WELCOME BACK, ${st.name.toUpperCase()}`);
+      setCheers(st.cheers); setCheered(st.cheered); setNudged(st.nudged); setCompletedDates(st.completedDates || []);
+      setDoneToday((st.completedDates || []).includes(TODAY_ISO)); setMeals(st.meals);
+      setOnboarded(true); setStage('app'); playStreakIntro(st.streak); showToast(`WELCOME BACK, ${st.name.toUpperCase()}`);
     }
     setAuthError('');
   };
   const logout = () => { try { localStorage.removeItem('gymforge-session'); } catch {}
     setOnboarded(false); setStage('landing'); setTab('workouts'); setPassword(''); };
   const finishOnboarding = () => { setName('Friend'); freshUser();
-    setOnboarded(true); setStage('app'); gainXp(XP_ONBOARDING); showToast('DEMO ACCOUNT · STREAK 0 · DAY 01'); };
+    setOnboarded(true); setStage('app'); playStreakIntro(0); gainXp(XP_ONBOARDING); showToast('DEMO ACCOUNT · STREAK 0 · DAY 01'); };
   const cheer = (f: Friend) => { if (cheered.includes(f.id)) return;
     setCheered([...cheered, f.id]); setCheers((c) => c + 1); gainXp(XP_CHEER);
     showToast(`YOU CHEERED ${f.name.toUpperCase()} · +5 XP`); };
@@ -265,9 +293,10 @@ export default function App() {
       const old = newPrs[id] ?? ex.pr;
       if (best > old) { newPrs[id] = best; prHit = ex.name; } });
     setPrs(newPrs);
-    setHistory([{ date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+    setHistory([{ date: fmtDay(TODAY),
       title: routine?.name || 'Workout', volume: Math.round(sessionVolume), sets: sessionSets }, ...history]);
-    if (!doneToday) { setDoneToday(true); setStreak((v) => v + 1); setCheckins((c) => c + 1); }
+    if (!doneToday) { setDoneToday(true); setCompletedDates((d) => [...new Set([...d, TODAY_ISO])]);
+      setStreak((v) => v + 1); setCheckins((c) => c + 1); }
     gainXp(100); setActiveRoutine(null); setSessionStart(null); setLogs({});
     showToast(prHit ? `NEW PR · ${prHit.toUpperCase()} · +100 XP` : 'WORKOUT SAVED · +100 XP · CIRCLE NOTIFIED');
   };
@@ -320,7 +349,7 @@ export default function App() {
         {isDesktop ? <>
           <View style={s.notch} />
           <View style={s.statusBar}>
-            <Text style={s.statusTime}>9:41</Text>
+            <Text style={s.statusTime}>{pad(TODAY.getHours())}:{pad(TODAY.getMinutes())}</Text>
             <View style={{ flexDirection: 'row', gap: 5, alignItems: 'flex-end' }}>
               {[5, 8, 11, 14].map((h) => <View key={h} style={{ width: 3, height: h, borderRadius: 1, backgroundColor: C.text }} />)}
               <View style={s.battery}><View style={s.batteryFill} /></View>
@@ -336,13 +365,13 @@ export default function App() {
     <View key={f.id} style={s.listRow}>
       <Avatar name={f.name} done={f.done} />
       <View style={{ flex: 1 }}>
-        <Text style={s.rowName}>{f.name}{f.done ? <Text style={{ color: C.lime }}>  ·  Done</Text> : null}</Text>
+        <Text style={s.rowName}>{f.name}{f.done ? <Text style={{ color: C.accent }}>  ·  Done</Text> : null}</Text>
         <Text style={s.rowSub}>{f.note}</Text>
         <Text style={s.rowFine}>{f.streak} day streak · {f.xp} XP</Text>
       </View>
       <Pressable onPress={() => (f.done ? cheer(f) : nudge(f))}
         style={[s.pill, (f.done ? cheered.includes(f.id) : nudged.includes(f.id)) && s.pillOn]}>
-        <Text style={[s.pillText, (f.done ? cheered.includes(f.id) : nudged.includes(f.id)) && { color: C.lime }]}>
+        <Text style={[s.pillText, (f.done ? cheered.includes(f.id) : nudged.includes(f.id)) && { color: '#000000' }]}>
           {f.done ? (cheered.includes(f.id) ? 'Cheered' : 'Cheer') : (nudged.includes(f.id) ? 'Nudged' : 'Nudge')}
         </Text>
       </Pressable>
@@ -396,7 +425,7 @@ export default function App() {
         {GOALS.map((g, i) => (
           <Pressable key={g} onPress={() => setGoal(g)} style={[s.listRow, i === GOALS.length - 1 && { borderBottomWidth: 0 }]}>
             <Text style={[s.rowName, { flex: 1, color: goal === g ? C.text : C.sub }]}>{g}</Text>
-            {goal === g ? <Check size={18} color={C.lime} /> : null}
+            {goal === g ? <Check size={18} color={C.accent} /> : null}
           </Pressable>
         ))}
       </Card>
@@ -423,7 +452,7 @@ export default function App() {
       <Text style={s.detailTitle}>{ex.name}</Text>
       <View style={s.chipRow}>
         {ex.muscles.map((m) => <View key={m} style={s.chip}><Text style={s.chipText}>{m}</Text></View>)}
-        <View style={s.chip}><Text style={[s.chipText, { color: C.lime }]}>+{ex.xp} XP</Text></View>
+        <View style={s.chip}><Text style={[s.chipText, { color: C.accent }]}>+{ex.xp} XP</Text></View>
       </View>
       <Card style={{ padding: 8 }}><Figure3D height={240} intensity={detailIdx === 3 ? 0.5 : 1} /></Card>
       <Text style={s.fine}>3D form — watch the depth and joint path.</Text>
@@ -502,7 +531,7 @@ export default function App() {
           input.click(); }} />
         {restLeft > 0 ? <Card><View style={s.rowBetween}>
           <Text style={s.rowName}>Rest</Text><Text style={s.bigNum}>{restLeft}s</Text></View>
-          <Bar value={restLeft / restTotal} lime /></Card> : null}
+          <Bar value={restLeft / restTotal} /></Card> : null}
         {exs.map((ex) => (
           <View key={ex.id}>
             <View style={s.rowBetween}>
@@ -525,7 +554,7 @@ export default function App() {
                 <View key={i} style={[s.setRow, st.done && s.setRowDone]}>
                   <Pressable style={{ width: 34 }} onPress={() => updateSet(ex, i,
                     { type: st.type === 'work' ? 'warm' : st.type === 'warm' ? 'drop' : 'work' })}>
-                    <Text style={[s.setNum, st.type !== 'work' && { color: C.lime }]}>
+                    <Text style={[s.setNum, st.type !== 'work' && { color: C.accent }]}>
                       {st.type === 'warm' ? 'W' : st.type === 'drop' ? 'D' : i + 1}</Text>
                   </Pressable>
                   <Text style={[s.prevText, { flex: 1 }]}>{ex.prevWeight ? `${ex.prevWeight} kg × ${ex.prevReps}` : `${ex.prevReps} reps`}</Text>
@@ -597,7 +626,7 @@ export default function App() {
           <View><Text style={s.hugeNum}>{totalKcal}</Text><Text style={s.rowSub}>of {DAILY_KCAL_GOAL} kcal today</Text></View>
           <Ring value={totalKcal / DAILY_KCAL_GOAL} size={84} label={`${Math.round((totalKcal / DAILY_KCAL_GOAL) * 100)}%`} />
         </View>
-        <Bar value={totalKcal / DAILY_KCAL_GOAL} lime />
+        <Bar value={totalKcal / DAILY_KCAL_GOAL} />
         <Text style={s.fine}>Home food counts. A gentle guide, not a diet rule.</Text>
       </Card>
       <Text style={s.sectionLabel}>Photo calorie scan</Text>
@@ -710,26 +739,53 @@ export default function App() {
   );
 
   // ── Main app ──
+  // Real-time calendar: actual current month, today highlighted,
+  // white-filled only on days a workout was really completed.
+  const calYear = TODAY.getFullYear(), calMonth = TODAY.getMonth();
+  const firstOfMonth = new Date(calYear, calMonth, 1);
+  const leadBlanks = (firstOfMonth.getDay() + 6) % 7; // Monday-start
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const thisWeek = weekDates();
+  const todayPlan = WEEK_PLAN[(TODAY.getDay() + 6) % 7];
   const dotCalendar = (
     <Card>
       <View style={s.rowBetween}>
-        {['Jan', 'Feb', 'Mar'].map((m) => <Text key={m} style={s.calMonth}>{m}</Text>)}
+        <View>
+          <Text style={s.cardTitle}>{MONTHS[calMonth]} {calYear}</Text>
+          <Text style={s.rowSub}>Today · {DAYS[TODAY.getDay()]} {TODAY.getDate()} {MONTHS[calMonth]}</Text>
+        </View>
+        <Ring value={checkins > 0 ? Math.min(1, checkins / 20) : 0.04} size={56} label={String(streak)} />
       </View>
-      <View style={s.dotGrid}>
-        {Array.from({ length: 84 }).map((_, d) => {
-          const isToday = d === 74;
-          const done = isToday && doneToday;
-          const past = d < 74 && history.length > 0 && d % 9 === 0;
-          return <View key={d} style={[s.dot, (done || past) && s.dotDone, isToday && !done && s.dotToday]} />;
+      <View style={s.calWeekHead}>
+        {['M','T','W','T','F','S','S'].map((d, i) => <Text key={i} style={s.calWeekDay}>{d}</Text>)}
+      </View>
+      <View style={s.calGrid}>
+        {Array.from({ length: leadBlanks }).map((_, i) => <View key={'b' + i} style={s.calCell} />)}
+        {Array.from({ length: daysInMonth }).map((_, i) => {
+          const day = i + 1; const iso = isoOf(new Date(calYear, calMonth, day));
+          const done = completedDates.includes(iso); const isToday = iso === TODAY_ISO;
+          const future = day > TODAY.getDate();
+          return (
+            <View key={iso} style={s.calCell}>
+              <View style={[s.calDay, done && s.calDayDone, isToday && !done && s.calDayToday]}>
+                <Text style={[s.calDayText, done && { color: '#000000' },
+                  future && !isToday && { color: C.faint }]}>{day}</Text>
+              </View>
+            </View> );
         })}
       </View>
-      <View style={s.rowBetween}>
-        <View>
-          <Text style={s.rowName}>{ROUTINES[1].name}</Text>
-          <Text style={s.rowSub}>{ROUTINES[1].day}</Text>
-        </View>
-        <Ring value={checkins > 0 ? 0.65 : 0.04} size={56} label="2" />
-      </View>
+      <View style={s.divider} />
+      <Text style={s.rowFine}>THIS WEEK · REAL DATES</Text>
+      {thisWeek.map((d, i) => { const iso = isoOf(d); const isToday = iso === TODAY_ISO;
+        const done = completedDates.includes(iso); const plan = WEEK_PLAN[i];
+        return (
+          <View key={iso} style={[s.weekRow, isToday && s.weekRowToday]}>
+            <Text style={[s.weekDate, isToday && { color: '#FFFFFF' }]}>{fmtDay(d)}</Text>
+            <Text style={[s.rowName, { flex: 1, fontWeight: isToday ? '800' : '600' },
+              !isToday && { color: C.sub }]}>{plan[1]}</Text>
+            <Text style={s.rowFine}>{done ? 'DONE' : isToday ? 'TODAY' : plan[2]}</Text>
+          </View> ); })}
+      <Text style={s.fine}>Today is {todayPlan[1]}. White days are real completed workouts — nothing is pre-filled.</Text>
     </Card>
   );
 
@@ -794,7 +850,7 @@ export default function App() {
               <View style={{ flex: 1 }}>
                 <Text style={s.cardTitle}>{ROUTINES[2].name}</Text>
                 <Text style={s.rowSub}>{ROUTINES[2].day} · no equipment · with your circle</Text>
-                <Text style={[s.rowFine, doneToday && { color: C.lime }]}>
+                <Text style={[s.rowFine, doneToday && { color: C.accent }]}>
                   {doneToday ? 'Done today — see you tomorrow' : 'Tap to start logging sets'}</Text>
               </View>
               <View style={s.playBtn}><Play size={20} color="#000" /></View>
@@ -806,7 +862,7 @@ export default function App() {
                 <Text style={s.rowFine}>Level {levelOf(xp)}</Text></View>
               <Text style={s.bigNum}>{streak}</Text>
               <Text style={s.rowSub}>day streak · {xp} XP</Text>
-              <Bar value={levelProgress(xp)} lime />
+              <Bar value={levelProgress(xp)} />
               <Text style={s.fine}>{xpToNextLevel(xp)} XP to next level. Missed a day? No guilt.</Text>
             </Card>
             <Pressable style={{ flex: 1 }} onPress={() => setShowMeals(true)}>
@@ -826,7 +882,7 @@ export default function App() {
               <Text style={s.cardTitle}>{teamDone} of {teamTotal} checked in</Text>
               <Text style={s.bigNum}>{teamDone}/{teamTotal}</Text>
             </View>
-            <Bar value={teamRatio} lime />
+            <Bar value={teamRatio} />
             <View style={s.avatarRow}>
               {friends.map((f) => <Avatar key={f.id} name={f.name} done={f.done} size={40} />)}
               <Avatar name={name || 'You'} done={doneToday} size={40} />
@@ -1009,7 +1065,7 @@ export default function App() {
           <Card style={{ paddingVertical: 6 }}>
             {BADGES.map((b, i) => { const earned = badgeEarned(b, checkins, cheers); return (
               <View key={b.name} style={[s.listRow, i === BADGES.length - 1 && { borderBottomWidth: 0 }, !earned && { opacity: 0.45 }]}>
-                <Text style={[s.num, earned && { color: C.lime }]}>{earned ? '✓' : i + 1}</Text>
+                <Text style={[s.num, earned && { color: C.accent }]}>{earned ? '✓' : i + 1}</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={s.rowName}>{b.name}</Text>
                   <Text style={s.rowSub}>{earned ? 'Earned' : b.why}</Text>
@@ -1033,7 +1089,7 @@ export default function App() {
               <Text style={s.bigNum}>{TEAM_CHALLENGE.done}/{TEAM_CHALLENGE.total}</Text>
             </View>
             <Text style={s.rowSub}>{TEAM_CHALLENGE.title} · every workout moves the team</Text>
-            <Bar value={TEAM_CHALLENGE.done / TEAM_CHALLENGE.total} lime />
+            <Bar value={TEAM_CHALLENGE.done / TEAM_CHALLENGE.total} />
             <View style={s.avatarRow}>
               {friends.map((f) => <Avatar key={f.id} name={f.name} done={f.done} size={40} />)}
               <Avatar name={name || 'You'} done={doneToday} size={40} />
@@ -1045,9 +1101,9 @@ export default function App() {
           <Card style={{ paddingVertical: 6 }}>
             {leaderboard.map((p, i) => (
               <View key={p.id} style={[s.listRow, i === leaderboard.length - 1 && { borderBottomWidth: 0 }]}>
-                <Text style={[s.num, p.id === 'you' && { color: C.lime }]}>{i + 1}</Text>
+                <Text style={[s.num, p.id === 'you' && { color: C.accent }]}>{i + 1}</Text>
                 <Avatar name={p.name} done={p.done} size={36} />
-                <Text style={[s.rowName, { flex: 1 }, p.id === 'you' && { color: C.lime }]}>
+                <Text style={[s.rowName, { flex: 1 }, p.id === 'you' && { color: C.accent }]}>
                   {p.name}{p.id === 'you' ? ' (you)' : ''}</Text>
                 <Text style={s.rowSub}>{p.xp} XP</Text>
               </View>
@@ -1129,6 +1185,25 @@ export default function App() {
           <Sparkles size={19} color="#FFFFFF" strokeWidth={1.7} />
         </Pressable>
       )}
+      {streakIntro !== null ? (
+        <Pressable onPress={() => setStreakIntro(null)} style={s.introOverlay}>
+          <Animated.View style={{ alignItems: 'center', gap: 14,
+            opacity: introAnim,
+            transform: [{ scale: introAnim.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
+            <View style={s.introRing}>
+              <Flame size={44} color="#FFFFFF" strokeWidth={1.6} />
+            </View>
+            <Text style={s.introNum}>{introCount}</Text>
+            <Text style={s.introLabel}>{streakIntro === 0 ? 'DAY ONE STARTS NOW' : 'DAY STREAK'}</Text>
+            <Text style={s.body}>{fmtDay(TODAY)} · {todayPlan[1]}</Text>
+            <View style={s.introBarTrack}>
+              <Animated.View style={[s.introBarFill, { width: introAnim.interpolate(
+                { inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+            </View>
+            <Text style={s.fine}>Tap to continue</Text>
+          </Animated.View>
+        </Pressable>
+      ) : null}
       <View style={s.bottomBar}>
         {([['workouts', LayoutGrid], ['history', CalendarDays], ['progress', BarChart3], ['circle', MessageCircle]] as const)
           .map(([key, Icon]) => (
@@ -1162,7 +1237,7 @@ const s = StyleSheet.create({
   welcome: { color: C.sub, fontFamily: BODY, fontSize: 14, marginTop: 18 },
   tagPill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start',
     borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 22 },
-  tagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.lime },
+  tagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent },
   tagText: { color: C.text, fontFamily: BODY, fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
   landingSub: { color: C.text, fontFamily: BODY, fontSize: 27, fontWeight: '800', lineHeight: 34, marginTop: 26 },
   landingBody: { color: C.sub, fontFamily: BODY, fontSize: 14, lineHeight: 21, marginTop: 14, maxWidth: 300 },
@@ -1200,21 +1275,38 @@ const s = StyleSheet.create({
   avatar: { backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: C.text, fontFamily: BODY, fontSize: 12, fontWeight: '800' },
   doneDot: { position: 'absolute', bottom: -1, right: -1, width: 10, height: 10, borderRadius: 5,
-    backgroundColor: C.lime, borderColor: '#000', borderWidth: 2 },
+    backgroundColor: C.accent, borderColor: '#000', borderWidth: 2 },
   avatarRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
   pill: { backgroundColor: C.card3, borderRadius: 999, paddingHorizontal: 15, paddingVertical: 9 },
-  pillOn: { backgroundColor: '#232A12' },
+  pillOn: { backgroundColor: '#FFFFFF' },
   pillText: { color: C.text, fontFamily: BODY, fontSize: 12, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   chip: { backgroundColor: C.card2, borderRadius: 999, paddingHorizontal: 15, paddingVertical: 9 },
   chipOn: { backgroundColor: '#FFFFFF' },
   chipText: { color: C.sub, fontFamily: BODY, fontSize: 13, fontWeight: '700' },
   linkText: { color: C.sub, fontFamily: BODY, fontSize: 13, fontWeight: '700' },
-  calMonth: { color: C.sub, fontFamily: BODY, fontSize: 12, fontWeight: '700', width: 90, textAlign: 'center' },
-  dotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, paddingVertical: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#2E2E34' },
-  dotDone: { backgroundColor: '#FFFFFF' },
-  dotToday: { backgroundColor: C.lime },
+  calWeekHead: { flexDirection: 'row', marginTop: 6 },
+  calWeekDay: { flex: 1, textAlign: 'center', color: C.faint, fontFamily: BODY, fontSize: 11, fontWeight: '800' },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calCell: { width: '14.28%', alignItems: 'center', paddingVertical: 3 },
+  calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  calDayDone: { backgroundColor: '#FFFFFF' },
+  calDayToday: { borderColor: '#FFFFFF', borderWidth: 1.5 },
+  calDayText: { color: C.text, fontFamily: BODY, fontSize: 13, fontWeight: '700' },
+  weekRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8,
+    paddingHorizontal: 10, borderRadius: 12 },
+  weekRowToday: { backgroundColor: '#26262C' },
+  weekDate: { color: C.sub, fontFamily: BODY, fontSize: 12, fontWeight: '800', width: 72 },
+  actTrack: { height: 4, borderRadius: 2, backgroundColor: '#2C2C32', overflow: 'hidden' },
+  actFill: { height: '100%', borderRadius: 2, backgroundColor: '#FFFFFF' },
+  introOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20,
+    backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  introRing: { width: 104, height: 104, borderRadius: 52, borderColor: 'rgba(255,255,255,0.35)',
+    borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17171A' },
+  introNum: { color: C.text, fontFamily: BODY, fontSize: 88, fontWeight: '800', letterSpacing: -2, lineHeight: 92 },
+  introLabel: { color: C.sub, fontFamily: BODY, fontSize: 12, fontWeight: '800', letterSpacing: 3 },
+  introBarTrack: { width: 180, height: 4, borderRadius: 2, backgroundColor: '#2C2C32', overflow: 'hidden' },
+  introBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 2 },
   startCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   playBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -1226,13 +1318,13 @@ const s = StyleSheet.create({
   setHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
   setHeadText: { color: C.faint, fontFamily: BODY, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, borderRadius: 12 },
-  setRowDone: { backgroundColor: 'rgba(183,255,0,0.06)' },
+  setRowDone: { backgroundColor: 'rgba(255,255,255,0.06)' },
   setNum: { color: C.text, fontFamily: BODY, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   prevText: { color: C.faint, fontFamily: BODY, fontSize: 12, fontWeight: '600' },
   setInput: { backgroundColor: C.card3, borderRadius: 10, color: C.text, fontFamily: BODY,
     fontSize: 15, fontWeight: '700', textAlign: 'center', paddingVertical: 10 },
   doneBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center' },
-  doneBtnOn: { backgroundColor: C.lime },
+  doneBtnOn: { backgroundColor: C.accent },
   addSet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 12 },
   addSetText: { color: C.sub, fontFamily: BODY, fontSize: 13, fontWeight: '700' },
   msgRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-end', marginVertical: 5 },
@@ -1245,7 +1337,7 @@ const s = StyleSheet.create({
   roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   photoPreview: { width: '100%', height: 220, borderRadius: 24, marginTop: 4 },
   checkBox: { width: 23, height: 23, borderRadius: 7, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center' },
-  checkBoxOn: { backgroundColor: C.lime },
+  checkBoxOn: { backgroundColor: C.accent },
   compareWrap: { height: 340, borderRadius: 24, overflow: 'hidden', backgroundColor: C.card },
   compareImg: { position: 'absolute', top: 0, left: 0, width: '100%', height: 340 },
   compareClip: { position: 'absolute', top: 0, left: 0, height: 340, overflow: 'hidden' },

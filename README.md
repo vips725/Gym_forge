@@ -56,8 +56,8 @@ server-side in production so they cannot be tampered with.
 ## Design
 
 Exact SKG guide tokens: background `#050706`, cards `#0E1410–#151F16`,
-lime accent `#B7FF00`, text `#F4F7F2 / #A4AEA5`, Manrope font, phone-width
-frame (max 430px) on desktop, floating glass bottom bar, solid lime main
+pure black/white/charcoal Lyfta theme, no neon accent, Manrope font, phone-width
+frame (max 430px) on desktop, floating glass bottom bar, solid white main
 button. One clear action per screen.
 
 ## Honest notes
