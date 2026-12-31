@@ -1331,6 +1331,13 @@ export default function App() {
               <Text style={s.rowFine}>{xpToNextLevel(xp)} XP to Level {levelOf(xp) + 1} · {checkins} check-ins · {BADGES.filter((b) => badgeEarned(b, checkins, cheers)).length}/{BADGES.length} badges · daily quest below</Text>
             </View>
           </Card>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+            {ROUTINES.map((r) => (
+              <Pressable key={r.id} onPress={() => { setSelectedDay(r.id); setRoutineDetail(r.id); }}
+                style={[s.chip, selectedDay === r.id && s.chipOn]}>
+                <Text style={[s.chipText, selectedDay === r.id && { color: '#000' }]}>{r.name}</Text></Pressable>
+            ))}
+          </ScrollView>
           {(() => { const r = ROUTINES.find((x) => x.id === selectedDay)!; const act = ACTIVATION[r.id]; return (
             <Card>
               <View style={s.rowBetween}><Text style={s.cardTitle}>Muscles activating today</Text>
@@ -1361,14 +1368,6 @@ export default function App() {
             <Image source={{ uri: PHOTOS.gym }} style={s.heroPhoto} resizeMode="cover" />
             <Text style={s.heroCaption}>Every rep moves you forward.</Text>
           </View>
-          <Text style={s.body}>Gym day? Pick your split — tap a day to see its exercises, 3D form and which muscles switch on.</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {ROUTINES.map((r) => (
-              <Pressable key={r.id} onPress={() => { setSelectedDay(r.id); setRoutineDetail(r.id); }}
-                style={[s.chip, selectedDay === r.id && s.chipOn]}>
-                <Text style={[s.chipText, selectedDay === r.id && { color: '#000' }]}>{r.name}</Text></Pressable>
-            ))}
-          </ScrollView>
           {(() => { const r = ROUTINES.find((x) => x.id === selectedDay)!; const act = ACTIVATION[r.id]; return (
             <Card>
               <View style={s.rowBetween}>
