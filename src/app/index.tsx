@@ -20,6 +20,8 @@ import { ACTIVATION, EX_ACTIVATION, EX_FORM, FRIEND_LIFTS, LIBRARY, MUSCLES, PHO
 import { PORTIONS, estimateMealFromPhoto, mealTotals, type FoodItem } from '../services/mealVision';
 import { ExerciseScene, ExerciseThumb, MuscleIcon } from '../components/ExerciseScene';
 import { estimateMuscleChange } from '../services/muscleEstimate';
+import { Hero3D } from '../components/figures';
+import { LIVE_SCRIPT, SEED_FEED, type LiveEvent } from '../services/realtime';
 import { QUICK_PROMPTS, askCoach } from '../services/coach';
 
 const C = { bg: '#000000', card: '#17171A', card2: '#1E1E22', card3: '#26262C',
@@ -40,6 +42,13 @@ const WEEK_PLAN = [
   ['WED', 'Beginner Full Body', '15 min'], ['THU', 'Rest / Stretch', '5 min'],
   ['FRI', 'Chest + tricep', '35 min'], ['SAT', 'Walk With a Friend', '20 min'],
   ['SUN', 'Rest. Plan the week.', '—'],
+];
+const USP = [
+  ['Forge Points, real rewards', 'Workout +50, PR +100. 500 points = a protein bar. Progress you can actually collect, not just watch.'],
+  ['Streak that never dies', 'Missed a day? Comeback Mode, 5 minutes, no guilt. Other apps punish you. We bring you back.'],
+  ['Friends, not followers', 'Your circle sees check-ins live, cheers, nudges and trains together. Nobody notices a skipped day in other apps — here they do, kindly.'],
+  ['Learn the muscle', 'Every exercise shows which muscle switches on, 3D machine form and your kg graph. Beginners stop guessing.'],
+  ['Weekly team quest', 'One shared goal with friends, winnable every week. Collection of badges and rewards keeps day 2 and day 7 exciting.'],
 ];
 const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -287,6 +296,10 @@ export default function App() {
   const [libDetail, setLibDetail] = useState<string | null>(null);
   const [friendDetail, setFriendDetail] = useState<string | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
+  const [feed, setFeed] = useState<LiveEvent[]>(SEED_FEED);
+  const [typingFriend, setTypingFriend] = useState('');
+  const [celebration, setCelebration] = useState('');
+  const liveIdx = useRef(0);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.body.style.background = '#000000';
@@ -310,6 +323,28 @@ export default function App() {
   useEffect(() => { if (!sessionStart) return;
     const id = setInterval(() => setSessionSec(Math.floor((Date.now() - sessionStart) / 1000)), 1000);
     return () => clearInterval(id); }, [sessionStart]);
+  // Live circle simulator: same event shapes the production WebSocket
+  // gateway will emit (src/services/realtime.ts). Friends check in, hit
+  // PRs and earn XP in real time — feed, leaderboard and team challenge
+  // all update from this one stream.
+  useEffect(() => { if (stage !== 'app') return;
+    const fire = () => { const ev = LIVE_SCRIPT[liveIdx.current % LIVE_SCRIPT.length]; liveIdx.current += 1;
+      const full: LiveEvent = { ...ev, id: Date.now(), at: 'now' };
+      setFeed((f) => [full, ...f.map((x) => x.at === 'now' ? { ...x, at: 'just now' } : x)].slice(0, 8));
+      setFriends((fs) => fs.map((f) => f.id === ev.friendId
+        ? { ...f, done: ev.kind === 'checkin' ? true : f.done, xp: f.xp + ev.xp,
+            streak: ev.kind === 'streak' ? f.streak + 1 : f.streak,
+            note: ev.text.replace(ev.friendName + ' ', '') } : f));
+      showToast('LIVE · ' + ev.text.toUpperCase());
+      if (ev.kind === 'pr') { setCelebration(ev.text); setTimeout(() => setCelebration(''), 3200); }
+      setChat((c) => [...c, { id: Date.now() + 7, from: ev.friendName,
+        text: ev.kind === 'pr' ? 'New PR today. Small steps, every day.'
+          : ev.kind === 'checkin' ? 'Checked in. Who else is moving today?' : 'Streak alive. Comeback counts too.' }]);
+    };
+    const first = setTimeout(fire, 7000);
+    const id = setInterval(fire, 26000);
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, [stage]);
 
   const playStreakIntro = (value: number) => { setStreakIntro(value); setIntroCount(0);
     introAnim.setValue(0);
@@ -415,12 +450,19 @@ export default function App() {
     award(earned, prHit?`Workout + new PR (${prHit})`:'Workout finished');
     setActiveRoutine(null); setSessionStart(null); setLogs({});
     showToast(prHit ? `NEW PR · ${prHit.toUpperCase()} · +100 XP · +${earned} PTS` : `WORKOUT SAVED · +100 XP · +${earned} PTS`);
+    if (prHit) { setCelebration(`New PR — ${prHit}. +100 points toward your protein bar.`);
+      setTimeout(() => setCelebration(''), 3400); }
+    setFeed((f) => [{ id: Date.now(), kind: (prHit ? 'pr' : 'checkin') as LiveEvent['kind'], friendId: 'you',
+      friendName: name || 'You', text: prHit ? `You hit a new PR — ${prHit}` : 'You finished today\'s workout',
+      xp: earned, at: 'now' }, ...f].slice(0, 8));
   };
   const sendChat = (text: string, kind?: ChatMsg['kind']) => { if (!text.trim()) return;
     setChat((c) => [...c, { id: Date.now(), from: name || 'You', text: text.trim(), kind }]); setChatInput('');
     if (kind) gainXp(XP_CHEER);
-    setTimeout(() => setChat((c) => [...c, { id: Date.now() + 1, from: 'Meera',
-      text: kind === 'invite' ? 'Count me in. See you there.' : 'Nice. Small steps, every day.' }]), 1200); };
+    setTimeout(() => setTypingFriend('Meera'), 500);
+    setTimeout(() => { setTypingFriend('');
+      setChat((c) => [...c, { id: Date.now() + 1, from: 'Meera',
+        text: kind === 'invite' ? 'Count me in. See you there.' : 'Nice. Small steps, every day.' }]); }, 2100); };
   const pickPhoto = () => { if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
     input.onchange = async () => { const file = input.files?.[0]; if (!file) return;
@@ -505,9 +547,10 @@ export default function App() {
         </View>
         <View style={s.headBtn}><Settings size={18} color={C.sub} /></View>
       </View>
-      <View style={{ height: 64 }} />
+      <View style={{ height: 28 }} />
       <Text style={s.eyebrow}>— EST. 2026</Text>
       <Text style={s.grind}>THE{'\n'}GRIND{'\n'}NEVER{'\n'}STOPS.</Text>
+      <Hero3D height={230} />
       <View style={s.landingRule} />
       <Text style={s.landingKicker}>TRAIN TOGETHER · STAY CONSISTENT</Text>
       <Text style={s.landingSub}>Make your body <Text style={{ color: C.sub }}>healthier</Text>{'\n'}and stronger</Text>
@@ -517,6 +560,15 @@ export default function App() {
           <View key={l} style={{flex:1}}><Text style={s.landingStatNum}>{n}</Text><Text style={s.rowFine}>{l}</Text></View>))}
       </View>
       <Text style={s.landingBody}>Train with friends. Earn points for every workout, streak day and PR. Redeem them for real rewards.</Text>
+      <Text style={[s.sectionLabel, { marginTop: 26 }]}>Why GymForge — not another tracker</Text>
+      <Card style={{ paddingVertical: 6 }}>
+        {USP.map(([k, v], i) => (
+          <View key={k} style={[s.listRow, i === USP.length - 1 && { borderBottomWidth: 0 }]}>
+            <Text style={s.num}>{i + 1}</Text>
+            <View style={{ flex: 1 }}><Text style={s.rowName}>{k}</Text><Text style={s.rowSub}>{v}</Text></View>
+          </View>))}
+      </Card>
+      <Text style={s.fine}>63% of new gym members quit before month 3. GymForge is built for exactly those first 90 days.</Text>
       <View style={{ height: 30 }} />
       <Pressable onPress={() => setStage(onboarded ? 'app' : 'onboarding')} style={s.darkBtn}>
         <Text style={s.darkBtnText}>Get Started  →</Text></Pressable>
@@ -1115,9 +1167,10 @@ export default function App() {
           const future = day > TODAY.getDate();
           return (
             <View key={iso} style={s.calCell}>
-              <View style={[s.calDay, done && s.calDayDone, isToday && !done && s.calDayToday]}>
+              <View style={[s.calDay, done && s.calDayDone, isToday && s.calDayToday]}>
                 <Text style={[s.calDayText, done && { color: '#000000' },
                   future && !isToday && { color: C.faint }]}>{day}</Text>
+                {isToday || done ? <View style={s.greenTick}><Check size={11} color="#FFFFFF" strokeWidth={3.4} /></View> : null}
               </View>
             </View> );
         })}
@@ -1131,9 +1184,31 @@ export default function App() {
             <Text style={[s.weekDate, isToday && { color: '#FFFFFF' }]}>{fmtDay(d)}</Text>
             <Text style={[s.rowName, { flex: 1, fontWeight: isToday ? '800' : '600' },
               !isToday && { color: C.sub }]}>{plan[1]}</Text>
-            <Text style={s.rowFine}>{done ? 'DONE' : isToday ? 'TODAY' : plan[2]}</Text>
+            {isToday || done ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={s.greenTickInline}><Check size={11} color="#FFFFFF" strokeWidth={3.4} /></View>
+              <Text style={[s.rowFine, { color: '#22C55E', fontWeight: '800' }]}>{done ? 'DONE' : 'TODAY'}</Text></View>
+              : <Text style={s.rowFine}>{plan[2]}</Text>}
           </View> ); })}
-      <Text style={s.fine}>Today is {todayPlan[1]}. White days are real completed workouts — nothing is pre-filled.</Text>
+      <Text style={s.fine}>Today is {todayPlan[1]}. Green tick = today. White days are real completed workouts — nothing is pre-filled.</Text>
+    </Card>
+  );
+
+  const liveFeed = (
+    <Card style={{ paddingVertical: 6 }}>
+      <View style={[s.listRow, { borderBottomWidth: 0, paddingBottom: 2 }]}>
+        <View style={s.liveDot} />
+        <Text style={[s.rowName, { flex: 1 }]}>Live in your circle</Text>
+        <Text style={s.rowFine}>REAL-TIME</Text>
+      </View>
+      {feed.slice(0, 4).map((ev, i) => (
+        <View key={ev.id} style={[s.listRow, i === Math.min(3, feed.length - 1) && { borderBottomWidth: 0 }]}>
+          <Avatar name={ev.friendName} done size={36} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowName}>{ev.text}</Text>
+            <Text style={s.rowFine}>{ev.at} · +{ev.xp} XP</Text>
+          </View>
+          {ev.kind === 'pr' ? <Trophy size={17} color="#FFFFFF" /> : <Zap size={16} color={C.faint} />}
+        </View>))}
     </Card>
   );
 
@@ -1154,6 +1229,11 @@ export default function App() {
               <Bar value={levelProgress(xp)} />
               <Text style={s.rowFine}>{xpToNextLevel(xp)} XP to Level {levelOf(xp) + 1} · {checkins} check-ins · {BADGES.filter((b) => badgeEarned(b, checkins, cheers)).length}/{BADGES.length} badges · daily quest below</Text>
             </View>
+          </Card>
+          {liveFeed}
+          <Card>
+            <Text style={s.cardTitle}>Why you will stick here</Text>
+            <Text style={s.body}>Forge Points collect into real rewards · streak never dies, comeback counts · friends notice kindly · weekly team quest. Built for the first 90 days, when 63% of people quit.</Text>
           </Card>
           <View style={s.grid2}>
             <Pressable style={{flex:1}} onPress={()=>setShowRewards(true)}><Card style={{flex:1}}>
@@ -1570,11 +1650,11 @@ export default function App() {
           <ScreenHead title="Circle" onPlus={() => setShowInvite(true)} />
           <Card>
             <View style={s.rowBetween}>
-              <Text style={s.cardTitle}>Team challenge</Text>
-              <Text style={s.bigNum}>{TEAM_CHALLENGE.done}/{TEAM_CHALLENGE.total}</Text>
+              <Text style={s.cardTitle}>Team challenge · live</Text>
+              <Text style={s.bigNum}>{teamDone}/{teamTotal}</Text>
             </View>
-            <Text style={s.rowSub}>{TEAM_CHALLENGE.title} · every workout moves the team</Text>
-            <Bar value={TEAM_CHALLENGE.done / TEAM_CHALLENGE.total} />
+            <Text style={s.rowSub}>Checked in today — updates the moment a friend finishes. {TEAM_CHALLENGE.title}: {TEAM_CHALLENGE.done + teamDone}/{TEAM_CHALLENGE.total} this week.</Text>
+            <Bar value={teamRatio} />
             <View style={s.avatarRow}>
               {friends.map((f) => <Avatar key={f.id} name={f.name} done={f.done} size={40} />)}
               <Avatar name={name || 'You'} done={doneToday} size={40} />
@@ -1592,6 +1672,7 @@ export default function App() {
             <MainButton label="Invite friends · +50 pts when they join" onPress={() => setShowInvite(true)} />
             <GhostButton label="Copy invite link" onPress={copyInvite} />
           </Card>
+          {liveFeed}
           <Text style={s.sectionLabel}>Friends progression — who lifts how much</Text>
           <Card style={{ paddingVertical: 6 }}>
             {friends.map((f, i) => (
@@ -1630,6 +1711,8 @@ export default function App() {
                   <Text style={[s.msgText, mine && { color: '#000' }]}>{m.text}</Text>
                 </View>
               </View> ); })}
+            {typingFriend ? <View style={s.msgRow}><Avatar name={typingFriend} size={32} />
+              <View style={s.bubble}><Text style={s.msgText}>{typingFriend} is typing…</Text></View></View> : null}
             <View style={s.chipRow}>
               <Pressable style={s.chip} onPress={() => sendChat('Cheering for everyone who showed up today.', 'cheer')}>
                 <Text style={s.chipText}>Cheer circle</Text></Pressable>
@@ -1658,6 +1741,12 @@ export default function App() {
         </>}
       </ScrollView>
 
+      {celebration ? <Pressable onPress={() => setCelebration('')} style={s.celebrate}>
+        <Trophy size={40} color="#FFFFFF" />
+        <Text style={s.celebrateTitle}>PR CELEBRATION</Text>
+        <Text style={s.celebrateText}>{celebration}</Text>
+        <Text style={s.fine}>Tap to continue</Text>
+      </Pressable> : null}
       {toast ? <View style={s.toast}><Text style={s.toastText}>{toast}</Text></View> : null}
       {coachOpen ? (
         <View style={s.coachPanel}>
@@ -1806,7 +1895,18 @@ const s = StyleSheet.create({
   calCell: { width: '14.28%', alignItems: 'center', paddingVertical: 3 },
   calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   calDayDone: { backgroundColor: '#FFFFFF' },
-  calDayToday: { borderColor: '#FFFFFF', borderWidth: 1.5 },
+  calDayToday: { borderColor: '#22C55E', borderWidth: 2 },
+  greenTick: { position: 'absolute', top: -5, right: -5, width: 17, height: 17, borderRadius: 9,
+    backgroundColor: '#22C55E', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: '#000000' },
+  greenTickInline: { width: 17, height: 17, borderRadius: 9, backgroundColor: '#22C55E',
+    alignItems: 'center', justifyContent: 'center' },
+  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#22C55E' },
+  celebrate: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40,
+    backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center',
+    gap: 14, paddingHorizontal: 36 },
+  celebrateTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 30, letterSpacing: 2 },
+  celebrateText: { color: C.sub, fontFamily: BODY, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   calDayText: { color: C.text, fontFamily: BODY, fontSize: 13, fontWeight: '700' },
   weekRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8,
     paddingHorizontal: 10, borderRadius: 12 },

@@ -86,3 +86,19 @@ muscle change is estimated from logged data. No keys are in this repo.
 - Why people quit, solved in-app: Comeback Mode (5-min, no guilt, streak
   never resets), daily variety, friend accountability, visible kg graphs,
   beginner 5-minute start. Quests with claimable points on Workouts.
+
+## Real-time friends + gamification (v8)
+- Live activity feed on Workouts + Circle: friends check in, hit PRs and
+  complete quests in real time; toasts announce each event, PRs trigger a
+  celebration overlay. Leaderboard and team challenge update from the same
+  event stream. Circle chat shows typing indicators and live replies.
+- Calendar: today carries a green tick; completed days keep white fill.
+- Landing: Three.js rotating dumbbell hero (orbit rings + particles),
+  black premium theme.
+- Demo honesty: this build runs a local event simulator
+  (`src/services/realtime.ts`) emitting the exact event shapes production
+  will use. Production architecture: Socket.io gateway (auth via JWT) ->
+  Redis pub/sub for fan-out across servers -> Postgres for durable
+  check-ins/chat/PRs; presence + typing via ephemeral socket events;
+  XP/points awarded server-side in a transaction so they cannot be faked;
+  push notifications (FCM/APNs) for nudges when the app is closed.

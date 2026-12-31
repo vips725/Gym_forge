@@ -120,3 +120,66 @@ export function AnimatedForm({ poses }: { poses: [Pose, Pose, Pose] }) {
     </View>
   </View>;
 }
+
+// Landing hero: rotating 3D dumbbell + orbit rings + particles (Three.js).
+export function Hero3D({ height = 230 }: { height?: number }) {
+  const ref = useRef<any>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !ref.current) return;
+    let raf = 0; let renderer: any; let dead = false;
+    const el = ref.current as HTMLElement;
+    const w = el.clientWidth || 340;
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(w, height); renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true;
+    el.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, w / height, 0.1, 100);
+    camera.position.set(0, 1.5, 7); camera.lookAt(0, 1.1, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.8); rim.position.set(-4, 3, -3); scene.add(rim);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48),
+      new THREE.MeshStandardMaterial({ color: 0x101013, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 1.85, 72), ringMat);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
+    const orbit = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.012, 8, 90),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }));
+    orbit.position.y = 1.35; orbit.rotation.x = Math.PI / 2.6; scene.add(orbit);
+    const orbit2 = orbit.clone(); orbit2.scale.setScalar(0.82); orbit2.rotation.x = Math.PI / 1.9; scene.add(orbit2);
+    // Dumbbell: bar + plates
+    const steel = new THREE.MeshStandardMaterial({ color: 0xd8d8de, roughness: 0.3, metalness: 0.75 });
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x232328, roughness: 0.45, metalness: 0.35 });
+    const plateEdge = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.2 });
+    const bell = new THREE.Group(); bell.position.y = 1.35; scene.add(bell);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.1, 20), steel);
+    bar.rotation.z = Math.PI / 2; bar.castShadow = true; bell.add(bar);
+    [-1, 1].forEach((side) => {
+      [[1.12, 0.62], [1.34, 0.5], [1.52, 0.38]].forEach(([x, r], i) => {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.16, 36), i === 0 ? plateEdge : plateMat);
+        plate.rotation.z = Math.PI / 2; plate.position.x = side * x; plate.castShadow = true; bell.add(plate);
+      });
+    });
+    // Particles
+    const N = 140; const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, r = 1.4 + Math.random() * 1.8;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 2.8; pos[i * 3 + 2] = Math.sin(a) * r; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.65 }));
+    scene.add(points);
+    const clock = new THREE.Clock();
+    const tick = () => { if (dead) return; raf = requestAnimationFrame(tick);
+      const t = clock.getElapsedTime();
+      bell.rotation.y = t * 0.7; bell.rotation.z = Math.sin(t * 0.9) * 0.16;
+      bell.position.y = 1.35 + Math.sin(t * 1.6) * 0.09;
+      orbit.rotation.z = t * 0.35; orbit2.rotation.z = -t * 0.5;
+      points.rotation.y = t * 0.08;
+      renderer.render(scene, camera); };
+    tick();
+    return () => { dead = true; cancelAnimationFrame(raf); try { renderer?.dispose(); } catch {} };
+  }, [height]);
+  if (Platform.OS !== 'web') return null;
+  return <View ref={ref} style={{ height, width: '100%' }} />;
+}
