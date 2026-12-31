@@ -66,3 +66,13 @@ button. One clear action per screen.
 - Calorie target is a gentle guide, not medical or diet advice.
 - Base Expo project + logo were pre-existing; screens, game rules, data and
   service layers were built for this challenge with AI assistance.
+
+## API layer — install later
+All AI features run through service files, so real APIs plug in without UI changes:
+- `src/services/mealVision.ts` — `estimateMealFromPhoto()` → food vision API
+- `src/services/coach.ts` — `askCoach()` → LLM API
+- `src/services/muscleEstimate.ts` — `estimateMuscleChange()` → body-composition vision API
+Copy `.env.example` to `.env`, add keys there (never commit `.env`), then replace
+each service body with the API call. Current demo logic is honest and labelled in-app:
+food suggestions are user-confirmed, coach is rule-based on the form library,
+muscle change is estimated from logged data. No keys are in this repo.

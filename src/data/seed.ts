@@ -5,10 +5,10 @@ export type Friend = { id: string; name: string; emoji: string; streak: number; 
 export type Meal = { name: string; kcal: number };
 
 export const SEED_FRIENDS: Friend[] = [
-  { id: 'aarav', name: 'Aarav', emoji: '🦁', streak: 6, xp: 1240, done: true, note: 'Finished Push Day · 18 min' },
-  { id: 'meera', name: 'Meera', emoji: '🌸', streak: 4, xp: 980, done: true, note: 'Morning walk + core · 15 min' },
-  { id: 'kabir', name: 'Kabir', emoji: '⚡', streak: 2, xp: 760, done: false, note: 'Planned for 7 PM' },
-  { id: 'sana', name: 'Sana', emoji: '🌙', streak: 9, xp: 1510, done: false, note: 'Rest day — cheering today' },
+  { id: 'aarav', name: 'Aarav', emoji: '', streak: 6, xp: 1240, done: true, note: 'Finished Push Day · 18 min' },
+  { id: 'meera', name: 'Meera', emoji: '', streak: 4, xp: 980, done: true, note: 'Morning walk + core · 15 min' },
+  { id: 'kabir', name: 'Kabir', emoji: '', streak: 2, xp: 760, done: false, note: 'Planned for 7 PM' },
+  { id: 'sana', name: 'Sana', emoji: '', streak: 9, xp: 1510, done: false, note: 'Rest day — cheering today' },
 ];
 
 export const WORKOUT = [
@@ -29,10 +29,10 @@ export const SEED_MEALS: Meal[] = [
 ];
 
 export const BADGES = [
-  { icon: '🌱', name: 'First Rep', why: 'Finish your first workout', need: 1, kind: 'checkins' },
-  { icon: '🔥', name: '3-Day Spark', why: 'Show up 3 days in a row', need: 3, kind: 'checkins' },
-  { icon: '🤝', name: 'Good Teammate', why: 'Cheer a friend 5 times', need: 5, kind: 'cheers' },
-  { icon: '🏆', name: 'Week One Done', why: 'Complete 7 check-ins', need: 7, kind: 'checkins' },
+  { icon: '', name: 'First Rep', why: 'Finish your first workout', need: 1, kind: 'checkins' },
+  { icon: '', name: '3-Day Spark', why: 'Show up 3 days in a row', need: 3, kind: 'checkins' },
+  { icon: '', name: 'Good Teammate', why: 'Cheer a friend 5 times', need: 5, kind: 'cheers' },
+  { icon: '', name: 'Week One Done', why: 'Complete 7 check-ins', need: 7, kind: 'checkins' },
 ];
 
 export const GOALS = ['Build a habit', 'Get stronger', 'Feel more active', 'Train with friends'];
