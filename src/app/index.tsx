@@ -27,7 +27,7 @@ import { QUICK_PROMPTS, askCoach } from '../services/coach';
 const C = { bg: '#000000', card: '#17171A', card2: '#1E1E22', card3: '#26262C',
   accent: '#FFFFFF', accentText: '#000000', text: '#FFFFFF', sub: '#9B9BA1', faint: '#5F5F66',
   line: 'rgba(255,255,255,0.07)' };
-const DISPLAY = 'Oswald';
+const DISPLAY = 'Manrope'; const LIME = '#B7FF00';
 const BODY = 'Manrope';
 
 type ChatMsg = { id: number; from: string; text: string; kind?: 'cheer' | 'nudge' | 'invite' };
@@ -71,7 +71,7 @@ function Ring({ value, size = 74, label }: { value: number; size?: number; label
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke="#2C2C32" strokeWidth={4} fill="none" />
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#FFFFFF" strokeWidth={4} fill="none"
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={LIME} strokeWidth={4} fill="none"
           strokeDasharray={`${circ}`} strokeDashoffset={circ * (1 - Math.min(1, Math.max(0, value)))}
           strokeLinecap="round" />
       </Svg>
@@ -83,7 +83,7 @@ function Card({ children, style }: any) { return <View style={[s.card, style]}>{
 function Label({ children }: any) { return <Text style={s.label}>{children}</Text>; }
 function Bar({ value }: { value: number }) {
   return <View style={s.barTrack}><View style={[s.barFill, { width: `${Math.min(100, Math.max(0, value * 100))}%`,
-    backgroundColor: '#FFFFFF' }]} /></View>;
+    backgroundColor: LIME }]} /></View>;
 }
 function MainButton({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} style={({ pressed }) => [s.mainBtn, pressed && { opacity: 0.85 }]}>
@@ -160,7 +160,7 @@ function KgGraph({ values, labels }: { values: number[]; labels?: string[] }) {
         <View key={i} style={s.chartCol}>
           <Text style={[s.rowFine, i === values.length - 1 && { color: '#FFFFFF', fontWeight: '800' }]}>{v}</Text>
           <View style={[s.chartBar, { height: 14 + (v / max) * 86 },
-            i === values.length - 1 && { backgroundColor: '#FFFFFF' }]} />
+            i === values.length - 1 && { backgroundColor: LIME }]} />
           <Text style={s.rowFine}>{labels?.[i] || `W${i + 1}`}</Text>
         </View>
       ))}
@@ -242,7 +242,7 @@ const QUIT_FIXES: [string,string,string][] = [
   ['Too hard on day one','Start at 5 minutes','Beginner full body, no equipment. Small wins first, heavy later.'],
 ];
 export default function App() {
-  const [fontsLoaded] = useFonts({ Oswald: require('../../assets/fonts/Oswald-Bold.ttf'), Manrope: require('../../assets/fonts/Manrope.ttf') });
+  const [fontsLoaded] = useFonts({ Manrope: require('../../assets/fonts/Manrope.ttf') });
   const { width, height } = useWindowDimensions();
   const isDesktop = width >= 560;
   const [stage, setStage] = useState<'landing' | 'onboarding' | 'app'>('landing');
@@ -257,7 +257,7 @@ export default function App() {
   const [showRewards, setShowRewards] = useState(false); const [showInvite, setShowInvite] = useState(false);
   const [inviteCodeInput, setInviteCodeInput] = useState(''); const [claimedQuests, setClaimedQuests] = useState<string[]>([]);
   const [cheered, setCheered] = useState<string[]>([]); const [nudged, setNudged] = useState<string[]>([]);
-  const [meals, setMeals] = useState<{ name: string; kcal: number }[]>([]);
+  const [meals, setMeals] = useState<{ name: string; kcal: number; protein?: number }[]>([]);
   const [customMeal, setCustomMeal] = useState(''); const [customKcal, setCustomKcal] = useState('');
   const [doneToday, setDoneToday] = useState(false);
   const [completedDates, setCompletedDates] = useState<string[]>([]);
@@ -299,6 +299,17 @@ export default function App() {
   const [feed, setFeed] = useState<LiveEvent[]>(SEED_FEED);
   const [typingFriend, setTypingFriend] = useState('');
   const [celebration, setCelebration] = useState('');
+  const [slideNotif, setSlideNotif] = useState('');
+  const [finishSummary, setFinishSummary] = useState<null | {title:string;sets:number;volume:number;mins:number;pts:number;newStreak:number}>(null);
+  const [beginnerDone, setBeginnerDone] = useState<string[]>([]);
+  const [timerRunning, setTimerRunning] = useState(true);
+  const [teamJoined, setTeamJoined] = useState(false);
+  const [teamWeek, setTeamWeek] = useState(TEAM_CHALLENGE.done);
+  const [teamContrib, setTeamContrib] = useState(0);
+  const [planDays, setPlanDays] = useState(3); const [planMins, setPlanMins] = useState(15);
+  const [planEquip, setPlanEquip] = useState('No equipment'); const [savedPlan, setSavedPlan] = useState<string[]>([]);
+  const [freezeTokens, setFreezeTokens] = useState(1);
+  const chatScroll = useRef<ScrollView>(null);
   const liveIdx = useRef(0);
 
   useEffect(() => {
@@ -321,8 +332,8 @@ export default function App() {
   useEffect(() => { if (restLeft <= 0) return;
     const id = setTimeout(() => setRestLeft(restLeft - 1), 1000); return () => clearTimeout(id); }, [restLeft]);
   useEffect(() => { if (!sessionStart) return;
-    const id = setInterval(() => setSessionSec(Math.floor((Date.now() - sessionStart) / 1000)), 1000);
-    return () => clearInterval(id); }, [sessionStart]);
+    const id = setInterval(() => { if (timerRunning) setSessionSec((v) => v + 1); }, 1000);
+    return () => clearInterval(id); }, [sessionStart, timerRunning]);
   // Live circle simulator: same event shapes the production WebSocket
   // gateway will emit (src/services/realtime.ts). Friends check in, hit
   // PRs and earn XP in real time — feed, leaderboard and team challenge
@@ -335,11 +346,9 @@ export default function App() {
         ? { ...f, done: ev.kind === 'checkin' ? true : f.done, xp: f.xp + ev.xp,
             streak: ev.kind === 'streak' ? f.streak + 1 : f.streak,
             note: ev.text.replace(ev.friendName + ' ', '') } : f));
-      showToast('LIVE · ' + ev.text.toUpperCase());
-      if (ev.kind === 'pr') { setCelebration(ev.text); setTimeout(() => setCelebration(''), 3200); }
-      setChat((c) => [...c, { id: Date.now() + 7, from: ev.friendName,
-        text: ev.kind === 'pr' ? 'New PR today. Small steps, every day.'
-          : ev.kind === 'checkin' ? 'Checked in. Who else is moving today?' : 'Streak alive. Comeback counts too.' }]);
+      setSlideNotif(ev.text + '  ·  +' + ev.xp + ' XP');
+      setTimeout(() => setSlideNotif(''), 4200);
+      if (ev.kind === 'checkin') setTeamWeek((v) => Math.min(TEAM_CHALLENGE.total, v + 1));
     };
     const first = setTimeout(fire, 7000);
     const id = setInterval(fire, 26000);
@@ -413,8 +422,9 @@ export default function App() {
     award(5,'Cheered a friend'); showToast(`YOU CHEERED ${f.name.toUpperCase()} · +5 XP · +5 PTS`); };
   const nudge = (f: Friend) => { if (nudged.includes(f.id)) return;
     setNudged([...nudged, f.id]); showToast(`GENTLE NUDGE SENT TO ${f.name.toUpperCase()}`); };
-  const addMeal = (n: string, k: number) => { if (!n || !k || k <= 0) return;
-    setMeals([{ name: n, kcal: k }, ...meals]); gainXp(XP_MEAL); award(10,'Meal logged'); showToast('MEAL LOGGED · +10 XP · +10 PTS'); };
+  const PROTEIN_MAP: Record<string, number> = { 'Dal + Rice Bowl': 18, 'Paneer Wrap': 16, 'Banana + Milk': 9, 'Idli Sambar (2 pc)': 8, 'Egg Bhurji + Toast': 18, 'Fruit Bowl': 3 };
+  const addMeal = (n: string, k: number, protein?: number) => { if (!n || !k || k <= 0) return;
+    setMeals([{ name: n, kcal: k, protein: protein ?? PROTEIN_MAP[n] ?? Math.round(k / 45) }, ...meals]); gainXp(XP_MEAL); award(10,'Meal logged'); showToast('MEAL LOGGED · +10 XP · +10 PTS'); };
 
   // ── Lyfta logging helpers ──
   const setsFor = (ex: LibExercise): SetLog[] => logs[ex.id] || emptySets(ex);
@@ -433,25 +443,33 @@ export default function App() {
   const startRoutine = (id: string) => { setActiveRoutine(id); setSessionStart(Date.now()); setSessionSec(0); };
   const finishSession = () => {
     const routine = ROUTINES.find((r) => r.id === activeRoutine);
-    if (sessionSets === 0) { showToast('LOG AT LEAST ONE SET FIRST'); return; }
-    // PR check
+    const isBeginner = activeRoutine === 'r3';
+    const plannedSets = isBeginner ? Math.max(1, beginnerDone.length) * 2
+      : (routine?.exerciseIds.length || 1) * 3;
+    const effSets = sessionSets > 0 ? sessionSets : plannedSets;
+    const effVolume = sessionVolume > 0 ? sessionVolume
+      : (routine?.exerciseIds || []).reduce((a, id) => { const e = LIBRARY.find((x) => x.id === id);
+          return a + (e ? e.prevWeight * e.prevReps * 3 : 0); }, 0);
     const newPrs = { ...prs }; let prHit = '';
     Object.entries(logs).forEach(([id, sets]) => { const ex = LIBRARY.find((e) => e.id === id);
       if (!ex) return; const best = Math.max(...sets.filter((x) => x.done).map((x) => parseFloat(x.weight) || 0), 0);
       const old = newPrs[id] ?? ex.pr;
       if (best > old) { newPrs[id] = best; prHit = ex.name; } });
     setPrs(newPrs);
-    setHistory([{ date: fmtDay(TODAY),
-      title: routine?.name || 'Workout', volume: Math.round(sessionVolume), sets: sessionSets }, ...history]);
+    setHistory([{ date: fmtDay(TODAY), title: routine?.name || 'Workout',
+      volume: Math.round(effVolume), sets: effSets }, ...history]);
+    const newStreak = doneToday ? streak : streak + 1;
     if (!doneToday) { setDoneToday(true); setCompletedDates((d) => [...new Set([...d, TODAY_ISO])]);
-      setStreak((v) => v + 1); setCheckins((c) => c + 1); }
+      setStreak(newStreak); setCheckins((c) => c + 1);
+      if (teamJoined) { setTeamContrib((v) => v + 1); setTeamWeek((v) => Math.min(TEAM_CHALLENGE.total, v + 1)); } }
     gainXp(100);
-    const earned = 50 + (prHit?100:0) + (!doneToday?20:0);
-    award(earned, prHit?`Workout + new PR (${prHit})`:'Workout finished');
-    setActiveRoutine(null); setSessionStart(null); setLogs({});
-    showToast(prHit ? `NEW PR · ${prHit.toUpperCase()} · +100 XP · +${earned} PTS` : `WORKOUT SAVED · +100 XP · +${earned} PTS`);
-    if (prHit) { setCelebration(`New PR — ${prHit}. +100 points toward your protein bar.`);
-      setTimeout(() => setCelebration(''), 3400); }
+    const earned = 50 + (prHit ? 100 : 0) + (!doneToday ? 20 : 0);
+    award(earned, prHit ? `Workout + new PR (${prHit})` : 'Workout finished');
+    const mins = Math.max(1, Math.round(sessionSec / 60));
+    setActiveRoutine(null); setSessionStart(null); setLogs({}); setBeginnerDone([]); setTimerRunning(true);
+    setFinishSummary({ title: routine?.name || 'Workout', sets: effSets, volume: Math.round(effVolume), mins, pts: earned, newStreak });
+    playStreakIntro(newStreak);
+    if (prHit) { setSlideNotif(`New PR — ${prHit} · +100 pts`); setTimeout(() => setSlideNotif(''), 4200); }
     setFeed((f) => [{ id: Date.now(), kind: (prHit ? 'pr' : 'checkin') as LiveEvent['kind'], friendId: 'you',
       friendName: name || 'You', text: prHit ? `You hit a new PR — ${prHit}` : 'You finished today\'s workout',
       xp: earned, at: 'now' }, ...f].slice(0, 8));
@@ -483,6 +501,7 @@ export default function App() {
       reader.readAsDataURL(file); };
     input.click(); };
   const totalKcal = useMemo(() => totalCalories(meals), [meals]);
+  const totalProtein = meals.reduce((a, m) => a + (m.protein || 0), 0); const PROTEIN_GOAL = 90;
   const ask = async (q: string) => { if (!q.trim() || coachTyping) return;
     setCoachMsgs((m) => [...m, { from: 'you', text: q.trim() }]); setCoachInput(''); setCoachTyping(true);
     const answer = await askCoach(q, { name: name || 'Friend', streak, doneToday,
@@ -547,10 +566,10 @@ export default function App() {
         </View>
         <View style={s.headBtn}><Settings size={18} color={C.sub} /></View>
       </View>
-      <View style={{ height: 28 }} />
+      <View style={{ height: 14 }} />
       <Text style={s.eyebrow}>— EST. 2026</Text>
       <Text style={s.grind}>THE{'\n'}GRIND{'\n'}NEVER{'\n'}STOPS.</Text>
-      <Hero3D height={230} />
+      <Hero3D height={170} />
       <View style={s.landingRule} />
       <Text style={s.landingKicker}>TRAIN TOGETHER · STAY CONSISTENT</Text>
       <Text style={s.landingSub}>Make your body <Text style={{ color: C.sub }}>healthier</Text>{'\n'}and stronger</Text>
@@ -559,17 +578,7 @@ export default function App() {
         {[['50','pts / workout'],['100','pts / new PR'],['500','pts = protein bar']].map(([n,l])=>(
           <View key={l} style={{flex:1}}><Text style={s.landingStatNum}>{n}</Text><Text style={s.rowFine}>{l}</Text></View>))}
       </View>
-      <Text style={s.landingBody}>Train with friends. Earn points for every workout, streak day and PR. Redeem them for real rewards.</Text>
-      <Text style={[s.sectionLabel, { marginTop: 26 }]}>Why GymForge — not another tracker</Text>
-      <Card style={{ paddingVertical: 6 }}>
-        {USP.map(([k, v], i) => (
-          <View key={k} style={[s.listRow, i === USP.length - 1 && { borderBottomWidth: 0 }]}>
-            <Text style={s.num}>{i + 1}</Text>
-            <View style={{ flex: 1 }}><Text style={s.rowName}>{k}</Text><Text style={s.rowSub}>{v}</Text></View>
-          </View>))}
-      </Card>
-      <Text style={s.fine}>63% of new gym members quit before month 3. GymForge is built for exactly those first 90 days.</Text>
-      <View style={{ height: 30 }} />
+      <View style={{ height: 18 }} />
       <Pressable onPress={() => setStage(onboarded ? 'app' : 'onboarding')} style={s.darkBtn}>
         <Text style={s.darkBtnText}>Get Started  →</Text></Pressable>
       <Pressable onPress={() => setStage(onboarded ? 'app' : 'onboarding')} style={{ alignItems: 'center', paddingVertical: 16 }}>
@@ -643,7 +652,7 @@ export default function App() {
             {doneSets > 0 ? <Check size={17} color="#FFFFFF" /> : <ChevronRight size={17} color={C.faint} />}
           </Pressable> ); })}
       </Card>
-      <MainButton label={`Start ${r.name} session`} onPress={() => { setRoutineDetail(null); startRoutine(r.id); }} />
+      <MainButton label={r.id === 'r3' ? 'Start guided session · watch + timer' : `Start ${r.name} session`} onPress={() => { setRoutineDetail(null); startRoutine(r.id); }} />
       <Text style={s.sectionLabel}>Muscles activating today</Text>
       <Card>
         <MuscleMap primary={act.primary} secondary={act.secondary} />
@@ -806,6 +815,41 @@ export default function App() {
       <MainButton label="Log this exercise" onPress={() => { setDetailIdx(null); setShowLibrary(true); }} />
     </ScrollView>
   ); }
+
+  // ── Beginner session: watch how, timer, tick exercises (no set tables) ──
+  if (activeRoutine === 'r3') { const exs = ROUTINES[2].exerciseIds.map((id) => LIBRARY.find((e) => e.id === id)!).filter(Boolean);
+    return frame(
+      <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: 60 }]} showsVerticalScrollIndicator={false}>
+        <View style={s.headRow}>
+          <Pressable onPress={() => { setActiveRoutine(null); setSessionStart(null); }} style={s.headBtn}><X size={18} color={C.text} /></Pressable>
+          <Text style={s.rowName}>Beginner Full Body</Text><View style={{ width: 44 }} />
+        </View>
+        <Card style={{ alignItems: 'center', gap: 6 }}>
+          <Text style={s.rowFine}>WORKOUT TIMER</Text>
+          <Text style={[s.hugeNum, { fontSize: 56 }]}>{pad(Math.floor(sessionSec / 60))}:{pad(sessionSec % 60)}</Text>
+          <Text style={s.rowSub}>{beginnerDone.length}/{exs.length} exercises done · about 15 minutes total</Text>
+          <Bar value={beginnerDone.length / exs.length} />
+          <Pressable onPress={() => setTimerRunning(!timerRunning)} style={s.pill}>
+            <Text style={s.pillText}>{timerRunning ? 'Pause timer' : 'Resume timer'}</Text></Pressable>
+        </Card>
+        <Text style={s.body}>Watch how each move is done, copy the figure, then tick it. No weights, no pressure.</Text>
+        {exs.map((ex) => { const done = beginnerDone.includes(ex.id);
+          const detail = ex.detailIdx !== undefined ? EXERCISE_DETAILS[ex.detailIdx] : null; return (
+          <Card key={ex.id} style={{ padding: 12 }}>
+            <View style={s.rowBetween}>
+              <View style={{ flex: 1 }}><Text style={s.cardTitle}>{ex.name}</Text>
+                <Text style={s.rowSub}>{detail ? detail.sets : `${ex.prevReps} reps`} · watch, then do it</Text></View>
+              <Pressable onPress={() => setBeginnerDone(done ? beginnerDone.filter((x) => x !== ex.id) : [...beginnerDone, ex.id])}
+                style={[s.doneBtn, done && { backgroundColor: LIME, width: 44, height: 44, borderRadius: 22 }]}>
+                <Check size={20} color={done ? '#000' : C.faint} /></Pressable>
+            </View>
+            <ExerciseScene id={ex.id} name={ex.name} />
+            {detail ? <Text style={s.fine}>{detail.form[0]} {detail.breathing}</Text> : null}
+            <Text style={[s.rowFine, done && { color: LIME, fontWeight: '800' }]}>{done ? 'DONE — nice, next one' : 'Tap the tick when you finish this move'}</Text>
+          </Card> ); })}
+        <MainButton label={beginnerDone.length ? `Finish workout · ${beginnerDone.length}/${exs.length} done` : 'Finish workout'} onPress={finishSession} />
+        <Text style={s.fine}>Finishing saves today, grows your streak and earns points — even a short session counts.</Text>
+      </ScrollView> ); }
 
   // ── Active session: Lyfta set logging ──
   if (activeRoutine) { const routine = ROUTINES.find((r) => r.id === activeRoutine)!;
@@ -1002,6 +1046,33 @@ export default function App() {
           placeholderTextColor={C.faint} autoCapitalize="characters" style={s.field}/>
         <MainButton label="Add friend · +50 pts" onPress={addFriendByCode}/>
       </Card>
+      <Text style={s.sectionLabel}>More ways to add friends</Text>
+      <Card style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <View style={s.qrBox}>{Array.from({ length: 25 }).map((_, i) => (
+            <View key={i} style={{ width: 13, height: 13, backgroundColor: (i * 7 + inviteCode.length) % 3 ? '#000' : '#fff' }} />))}</View>
+          <View style={{ flex: 1 }}><Text style={s.rowName}>Scan at the gym</Text>
+            <Text style={s.rowSub}>Show this code — a friend scans and lands in your circle. (Demo visual)</Text></View>
+        </View>
+        <GhostButton label="Share via other apps" onPress={async () => {
+          try { await (navigator as any).share({ title: 'GymForge', text: `Train with me on GymForge: gymforge.app/join/${inviteCode}` }); }
+          catch { copyInvite(); } }} />
+        <GhostButton label="Find friends from contacts" onPress={() => showToast('CONTACTS CONNECT IN THE FULL APP · USE CODE OR LINK HERE')} />
+      </Card>
+      <Text style={s.sectionLabel}>People you may know</Text>
+      <Card style={{ paddingVertical: 6 }}>
+        {[['Dev','Trains mornings · 5 day streak'],['Isha','Beginner · walk + core'],['Rohan','Leg day regular']].map(([n, note], i, arr) => {
+          const added = friends.some((f) => f.name === n); return (
+          <View key={n} style={[s.listRow, i === arr.length - 1 && { borderBottomWidth: 0 }]}>
+            <Avatar name={n} size={40} />
+            <View style={{ flex: 1 }}><Text style={s.rowName}>{n}</Text><Text style={s.rowSub}>{note}</Text></View>
+            <Pressable disabled={added} onPress={() => { setFriends([...friends,
+              { id: n.toLowerCase() + Date.now(), name: n, emoji: '', streak: 3, xp: 300, done: false, note: 'Just joined your circle' }]);
+              award(50, 'Friend joined your circle'); showToast(`${n.toUpperCase()} ADDED · +50 POINTS`); }}
+              style={[s.pill, added && s.pillOn]}>
+              <Text style={[s.pillText, added && { color: '#000' }]}>{added ? 'Added' : 'Add'}</Text></Pressable>
+          </View> ); })}
+      </Card>
       <Text style={s.sectionLabel}>Your circle ({friends.length+1})</Text>
       <Card style={{paddingVertical:6}}>{friends.map(friendRow)}</Card>
     </ScrollView>);
@@ -1047,7 +1118,7 @@ export default function App() {
           <Card style={{ flex: 1 }}><Text style={s.bigNum}>{estimate.fat}g</Text><Text style={s.rowSub}>fat</Text></Card>
         </View>
         <MainButton label="Add to today · +10 XP" onPress={() => {
-          if (estimate.kcal > 0) { addMeal(`Photo meal (${pickedFoods.length} items)`, estimate.kcal);
+          if (estimate.kcal > 0) { addMeal(`Photo meal (${pickedFoods.length} items)`, estimate.kcal, estimate.protein);
             setPhotoUri(''); setSuggested([]); setPicked([]); } }} />
       </>}
       <Text style={s.sectionLabel}>Quick add · +10 XP each</Text>
@@ -1124,14 +1195,44 @@ export default function App() {
           </View>
         ))}
       </Card>
-      <Text style={s.sectionLabel}>The 4 problems, solved</Text>
-      <Card style={{ paddingVertical: 6 }}>
-        {PPT_SOLUTIONS.map(([k, v], i) => (
-          <View key={k} style={[s.listRow, i === PPT_SOLUTIONS.length - 1 && { borderBottomWidth: 0 }]}>
-            <Text style={s.num}>{i + 1}</Text>
-            <View style={{ flex: 1 }}><Text style={s.rowName}>{k}</Text>
-              <Text style={s.rowSub}>{v}</Text></View>
-          </View>))}
+      <Text style={s.sectionLabel}>Forge Plan — build your week in 20 seconds</Text>
+      <Card>
+        <Text style={s.body}>Real life first: how many days, how many minutes, what equipment? GymForge builds a week you can actually finish — short days included, never an all-or-nothing plan.</Text>
+        <Text style={s.rowFine}>DAYS PER WEEK</Text>
+        <View style={s.chipRow}>{[2,3,4,5].map((d) => (
+          <Pressable key={d} onPress={() => setPlanDays(d)} style={[s.chip, planDays === d && { backgroundColor: LIME }]}>
+            <Text style={[s.chipText, planDays === d && { color: '#000' }]}>{d} days</Text></Pressable>))}</View>
+        <Text style={s.rowFine}>MINUTES PER SESSION</Text>
+        <View style={s.chipRow}>{[5,15,30,45].map((m) => (
+          <Pressable key={m} onPress={() => setPlanMins(m)} style={[s.chip, planMins === m && { backgroundColor: LIME }]}>
+            <Text style={[s.chipText, planMins === m && { color: '#000' }]}>{m} min</Text></Pressable>))}</View>
+        <Text style={s.rowFine}>EQUIPMENT</Text>
+        <View style={s.chipRow}>{['No equipment','Dumbbells','Full gym'].map((e) => (
+          <Pressable key={e} onPress={() => setPlanEquip(e)} style={[s.chip, planEquip === e && { backgroundColor: LIME }]}>
+            <Text style={[s.chipText, planEquip === e && { color: '#000' }]}>{e}</Text></Pressable>))}</View>
+        <MainButton label="Generate my week" onPress={() => {
+          const pool = planEquip === 'No equipment' ? ['Beginner Full Body','Walk + Core','Rest / Stretch','Beginner Full Body','Walk With a Friend']
+            : planEquip === 'Dumbbells' ? ['Shoulders + arms','Beginner Full Body','Walk + Core','Legs + glutes','Chest + tricep']
+            : ['Chest + tricep','Back + bicep + legs','Rest / Stretch','Legs + glutes','Shoulders + arms'];
+          const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+          const picks = [0,2,4,1,5].slice(0, planDays);
+          setSavedPlan(days.map((d, i) => picks.includes(i) ? `${d} · ${pool[picks.indexOf(i) % pool.length]} · ${planMins} min` : `${d} · Rest / walk · 5 min`));
+          showToast('YOUR WEEK IS READY · SHORT DAYS COUNT TOO'); }} />
+        {savedPlan.length ? <View style={{ gap: 8, marginTop: 6 }}>
+          {savedPlan.map((row) => <View key={row} style={s.rowBetween}>
+            <Text style={[s.rowName, { flex: 1 }]}>{row}</Text>
+            {row.includes('Rest') ? null : <Check size={15} color={LIME} />}</View>)}
+          <Text style={s.fine}>Busy day? Swap any session for the 5-minute comeback — the week still counts.</Text>
+        </View> : null}
+      </Card>
+      <Card>
+        <View style={s.rowBetween}><View style={{ flex: 1 }}>
+          <Text style={s.cardTitle}>Streak Freeze</Text>
+          <Text style={s.rowSub}>Life happens. Use a freeze and your streak survives a missed day — no guilt, no reset.</Text></View>
+          <Text style={s.hugeNum}>{freezeTokens}</Text></View>
+        <GhostButton label={freezeTokens ? 'Use freeze for a missed day' : 'Earn freezes by finishing quests'}
+          onPress={() => { if (freezeTokens) { setFreezeTokens(freezeTokens - 1);
+            showToast('STREAK FROZEN · COME BACK TOMORROW, NO GUILT'); } }} />
       </Card>
       <Image source={{ uri: PHOTOS.dumbbells }} style={s.heroPhoto} resizeMode="cover" />
       <MainButton label="5-minute comeback" onPress={() => { setShowPlaybook(false); startRoutine('r3'); }} />
@@ -1230,7 +1331,13 @@ export default function App() {
               <Text style={s.rowFine}>{xpToNextLevel(xp)} XP to Level {levelOf(xp) + 1} · {checkins} check-ins · {BADGES.filter((b) => badgeEarned(b, checkins, cheers)).length}/{BADGES.length} badges · daily quest below</Text>
             </View>
           </Card>
-          {liveFeed}
+          {(() => { const r = ROUTINES.find((x) => x.id === selectedDay)!; const act = ACTIVATION[r.id]; return (
+            <Card>
+              <View style={s.rowBetween}><Text style={s.cardTitle}>Muscles activating today</Text>
+                <Text style={s.rowFine}>{r.name.toUpperCase()}</Text></View>
+              <MuscleMap primary={act.primary} secondary={act.secondary} />
+              <Text style={s.body}>{act.note}</Text>
+            </Card> ); })()}
           <Card>
             <Text style={s.cardTitle}>Why you will stick here</Text>
             <Text style={s.body}>Forge Points collect into real rewards · streak never dies, comeback counts · friends notice kindly · weekly team quest. Built for the first 90 days, when 63% of people quit.</Text>
@@ -1272,8 +1379,7 @@ export default function App() {
                 <Pressable onPress={() => setRoutineDetail(r.id)} style={s.playBtn}>
                   <Play size={20} color="#000" /></Pressable>
               </View>
-              <MuscleMap primary={act.primary} secondary={act.secondary} />
-              <Text style={s.body}>{act.note}</Text>
+              {liveFeed}
               <Text style={s.fine}>Tap play, log every set — volume (sets × reps × weight) adds up live.</Text>
               <GhostButton label={`See ${r.exerciseIds.length} exercises — Peck Deck, Cable Fly, machine guides`} onPress={() => setRoutineDetail(r.id)} />
             </Card> ); })()}
@@ -1385,26 +1491,6 @@ export default function App() {
                   <Text style={[s.pillText,claimed&&{color:'#000'}]}>{claimed?'Claimed':ready?'Claim':'Locked'}</Text></Pressable>
               </View>);})}
           </Card>
-          <Text style={s.sectionLabel}>Why people quit the gym — solved</Text>
-          <Card style={{paddingVertical:6}}>
-            {QUIT_FIXES.map(([why,fix,how],i)=>(
-              <View key={why} style={[s.listRow,i===QUIT_FIXES.length-1&&{borderBottomWidth:0}]}>
-                <HeartHandshake size={18} color={C.sub}/>
-                <View style={{flex:1}}><Text style={s.rowFine}>{why.toUpperCase()}</Text>
-                  <Text style={s.rowName}>{fix}</Text><Text style={s.rowSub}>{how}</Text></View>
-              </View>))}
-          </Card>
-          <Text style={s.sectionLabel}>How GymForge solves the problem</Text>
-          <Card style={{ paddingVertical: 6 }}>
-            {PPT_SOLUTIONS.map(([k, v], i) => (
-              <View key={k} style={[s.listRow, i === PPT_SOLUTIONS.length - 1 && { borderBottomWidth: 0 }]}>
-                <Text style={s.num}>{i + 1}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.rowName}>{k}</Text>
-                  <Text style={s.rowSub}>{v}</Text>
-                </View>
-              </View>))}
-          </Card>
         </>}
 
         {tab === 'history' && <>
@@ -1444,6 +1530,42 @@ export default function App() {
 
         {tab === 'progress' && <>
           <ScreenHead title="Progress" onSliders={() => setShowPlaybook(true)} />
+          <Text style={s.sectionLabel}>Today's fuel — calories & protein</Text>
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+              <View style={{ width: 132, height: 132, alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={132} height={132} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+                  <Circle cx={66} cy={66} r={58} stroke="#2C2C32" strokeWidth={11} fill="none" />
+                  <Circle cx={66} cy={66} r={58} stroke={LIME} strokeWidth={11} fill="none" strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 58}`} strokeDashoffset={2 * Math.PI * 58 * (1 - Math.min(1, totalKcal / DAILY_KCAL_GOAL))} />
+                  <Circle cx={66} cy={66} r={42} stroke="#2C2C32" strokeWidth={9} fill="none" />
+                  <Circle cx={66} cy={66} r={42} stroke="#FFFFFF" strokeWidth={9} fill="none" strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 42}`} strokeDashoffset={2 * Math.PI * 42 * (1 - Math.min(1, totalProtein / PROTEIN_GOAL))} />
+                </Svg>
+                <Text style={[s.bigNum, { fontSize: 24 }]}>{totalKcal}</Text>
+                <Text style={s.rowFine}>kcal today</Text>
+              </View>
+              <View style={{ flex: 1, gap: 8 }}>
+                <View style={s.rowBetween}><Text style={s.rowName}>Calories</Text>
+                  <Text style={s.rowSub}>{totalKcal}/{DAILY_KCAL_GOAL}</Text></View>
+                <View style={s.actTrack}><View style={[s.actFill, { width: `${Math.min(100, totalKcal / DAILY_KCAL_GOAL * 100)}%`, backgroundColor: LIME }]} /></View>
+                <View style={s.rowBetween}><Text style={s.rowName}>Protein</Text>
+                  <Text style={s.rowSub}>{totalProtein}/{PROTEIN_GOAL}g</Text></View>
+                <View style={s.actTrack}><View style={[s.actFill, { width: `${Math.min(100, totalProtein / PROTEIN_GOAL * 100)}%`, backgroundColor: '#FFFFFF' }]} /></View>
+                <Text style={s.fine}>{totalProtein >= PROTEIN_GOAL ? 'Protein goal hit — muscles fed.' :
+                  `${PROTEIN_GOAL - totalProtein}g protein to go. Dal, paneer, eggs or milk get you there.`}</Text>
+              </View>
+            </View>
+            <MainButton label="Log food · photo scan" onPress={() => setShowMeals(true)} />
+            {meals.length ? <Text style={s.fine}>Today: {meals.map((m) => `${m.name} (${m.kcal} kcal · ${m.protein || 0}g)`).join('  ·  ')}</Text>
+              : <Text style={s.fine}>Nothing logged yet — snap your plate, confirm items, rings fill up.</Text>}
+          </Card>
+          <Card>
+            <Text style={s.cardTitle}>Next best move</Text>
+            <Text style={s.body}>{!doneToday ? 'A 5-minute comeback today beats a perfect plan tomorrow. Your circle will see it live.'
+              : totalProtein < PROTEIN_GOAL ? 'Workout done. Now feed it — hit your protein ring before dinner.'
+              : 'Workout and protein both done. Cheer a friend and lock the day in.'}</Text>
+          </Card>
           <Pressable onPress={()=>setShowRewards(true)}><Card>
             <View style={s.rowBetween}><View><Text style={s.cardTitle}>Points & rewards</Text>
               <Text style={s.rowSub}>PR +100 · workout +50 · protein bar at 500</Text></View>
@@ -1474,7 +1596,7 @@ export default function App() {
             <View style={s.chartRow}>
               {[0.25, 0.4, 0.32, 0.55, 0.48, 0.7, Math.min(1, 0.25 + weekVolume / 4000)].map((v, i) => (
                 <View key={i} style={s.chartCol}>
-                  <View style={[s.chartBar, { height: 16 + v * 84 }, i === 6 && { backgroundColor: '#FFFFFF' }]} />
+                  <View style={[s.chartBar, { height: 16 + v * 84 }, i === 6 && { backgroundColor: LIME }]} />
                   <Text style={s.rowFine}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}</Text>
                 </View>
               ))}
@@ -1544,8 +1666,6 @@ export default function App() {
               </>);
             })()}
           </Card>
-          <Text style={s.sectionLabel}>Streak calendar — real dates</Text>
-          {dotCalendar}
           <Text style={s.sectionLabel}>Weight log</Text>
           <Card>
             {weights.length ? <View style={s.chartRow}>
@@ -1555,7 +1675,7 @@ export default function App() {
                 const h = 24 + ((w.kg - min) / (max - min)) * 76;
                 return <View key={i} style={s.chartCol}>
                   <Text style={s.rowFine}>{w.kg}</Text>
-                  <View style={[s.chartBar, { height: h }, i === weights.length - 1 && { backgroundColor: '#FFFFFF' }]} />
+                  <View style={[s.chartBar, { height: h }, i === weights.length - 1 && { backgroundColor: LIME }]} />
                   <Text style={s.rowFine}>{w.date}</Text></View>;
               })}
             </View> : <Text style={s.body}>Log your weight to see the trend. Small changes, seen clearly, keep you going.</Text>}
@@ -1653,8 +1773,19 @@ export default function App() {
               <Text style={s.cardTitle}>Team challenge · live</Text>
               <Text style={s.bigNum}>{teamDone}/{teamTotal}</Text>
             </View>
-            <Text style={s.rowSub}>Checked in today — updates the moment a friend finishes. {TEAM_CHALLENGE.title}: {TEAM_CHALLENGE.done + teamDone}/{TEAM_CHALLENGE.total} this week.</Text>
-            <Bar value={teamRatio} />
+            <Text style={s.rowSub}>{TEAM_CHALLENGE.title} — {teamWeek}/{TEAM_CHALLENGE.total} this week. Live: friend check-ins and your finished workouts move this bar.</Text>
+            <Bar value={teamWeek / TEAM_CHALLENGE.total} />
+            <View style={s.rowBetween}><Text style={s.rowFine}>YOUR CONTRIBUTION</Text>
+              <Text style={s.rowName}>{teamContrib} check-in{teamContrib === 1 ? '' : 's'}</Text></View>
+            {friends.map((f) => <View key={f.id} style={s.rowBetween}>
+              <Text style={s.rowSub}>{f.name}</Text>
+              <Text style={s.rowFine}>{f.done ? 'checked in today · +1' : 'not yet today'}</Text></View>)}
+            {teamWeek >= TEAM_CHALLENGE.total
+              ? <Text style={[s.rowName, { color: LIME }]}>Team goal smashed — everyone earns 100 pts.</Text>
+              : teamJoined
+              ? <Text style={s.fine}>{TEAM_CHALLENGE.total - teamWeek} to go. Finish a workout or cheer a friend to push the team.</Text>
+              : <MainButton label="Join team challenge" onPress={() => { setTeamJoined(true);
+                  showToast('JOINED · YOUR CHECK-INS NOW COUNT FOR THE TEAM'); }} />}
             <View style={s.avatarRow}>
               {friends.map((f) => <Avatar key={f.id} name={f.name} done={f.done} size={40} />)}
               <Avatar name={name || 'You'} done={doneToday} size={40} />
@@ -1703,7 +1834,10 @@ export default function App() {
           <Text style={s.fine}>Friendly, not fierce — last place still earns team XP.</Text>
           <Text style={s.sectionLabel}>Circle chat</Text>
           <Card>
-            {chat.map((m) => { const mine = m.from === (name || 'You'); return (
+            <ScrollView ref={chatScroll} style={{ height: 340 }} nestedScrollEnabled
+              onContentSizeChange={() => chatScroll.current?.scrollToEnd({ animated: true })}
+              showsVerticalScrollIndicator={false}>
+            {chat.filter((m, i, a) => i === 0 || !(m.from === a[i-1].from && m.text === a[i-1].text)).map((m) => { const mine = m.from === (name || 'You'); return (
               <View key={m.id} style={[s.msgRow, mine && { flexDirection: 'row-reverse' }]}>
                 {!mine ? <Avatar name={m.from} size={32} /> : null}
                 <View style={[s.bubble, mine && s.bubbleMine]}>
@@ -1713,6 +1847,7 @@ export default function App() {
               </View> ); })}
             {typingFriend ? <View style={s.msgRow}><Avatar name={typingFriend} size={32} />
               <View style={s.bubble}><Text style={s.msgText}>{typingFriend} is typing…</Text></View></View> : null}
+            </ScrollView>
             <View style={s.chipRow}>
               <Pressable style={s.chip} onPress={() => sendChat('Cheering for everyone who showed up today.', 'cheer')}>
                 <Text style={s.chipText}>Cheer circle</Text></Pressable>
@@ -1728,25 +1863,30 @@ export default function App() {
                 <Send size={17} color="#000" /></Pressable>
             </View>
           </Card>
-          <View style={s.grid2}>
-            <Pressable style={{ flex: 1 }} onPress={() => setShowMeals(true)}>
-              <Card style={{ flex: 1 }}><Utensils size={20} color={C.sub} />
-                <Text style={s.cardTitle}>Meals</Text><Text style={s.rowSub}>{totalKcal} kcal · photo scan</Text></Card>
-            </Pressable>
-            <Pressable style={{ flex: 1 }} onPress={() => setShowPlaybook(true)}>
-              <Card style={{ flex: 1 }}><BookOpen size={20} color={C.sub} />
-                <Text style={s.cardTitle}>Playbook</Text><Text style={s.rowSub}>How to never quit</Text></Card>
-            </Pressable>
-          </View>
+          <Pressable onPress={() => setShowPlaybook(true)}>
+            <Card><BookOpen size={20} color={C.sub} />
+              <Text style={s.cardTitle}>Playbook</Text><Text style={s.rowSub}>Forge Plan, streak freeze, how to never quit</Text></Card>
+          </Pressable>
         </>}
       </ScrollView>
 
-      {celebration ? <Pressable onPress={() => setCelebration('')} style={s.celebrate}>
-        <Trophy size={40} color="#FFFFFF" />
-        <Text style={s.celebrateTitle}>PR CELEBRATION</Text>
-        <Text style={s.celebrateText}>{celebration}</Text>
-        <Text style={s.fine}>Tap to continue</Text>
+      {slideNotif ? <Pressable onPress={() => setSlideNotif('')} style={s.slideNotif}>
+        <Trophy size={18} color={LIME} />
+        <Text style={[s.rowName, { flex: 1 }]}>{slideNotif}</Text>
+        <X size={15} color={C.faint} />
       </Pressable> : null}
+      {finishSummary && streakIntro === null ? (
+        <Pressable onPress={() => setFinishSummary(null)} style={s.introOverlay}>
+          <View style={{ alignItems: 'center', gap: 12 }}>
+            <View style={s.introRing}><Check size={44} color={LIME} strokeWidth={2.4} /></View>
+            <Text style={s.introLabel}>WORKOUT SAVED</Text>
+            <Text style={[s.detailTitle, { textAlign: 'center' }]}>{finishSummary.title}</Text>
+            <Text style={s.body}>{finishSummary.mins} min · {finishSummary.sets} sets · {finishSummary.volume.toLocaleString()} kg volume</Text>
+            <Text style={[s.hugeNum, { color: LIME }]}>+{finishSummary.pts} pts</Text>
+            <Text style={s.rowName}>Streak now {finishSummary.newStreak} day{finishSummary.newStreak === 1 ? '' : 's'} — calendar ticked green.</Text>
+            <Text style={s.fine}>Tap to continue</Text>
+          </View>
+        </Pressable>) : null}
       {toast ? <View style={s.toast}><Text style={s.toastText}>{toast}</Text></View> : null}
       {coachOpen ? (
         <View style={s.coachPanel}>
@@ -1793,7 +1933,7 @@ export default function App() {
             opacity: introAnim,
             transform: [{ scale: introAnim.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
             <View style={s.introRing}>
-              <Flame size={44} color="#FFFFFF" strokeWidth={1.6} />
+              <Flame size={44} color={LIME} strokeWidth={1.6} />
             </View>
             <Text style={s.introNum}>{introCount}</Text>
             <Text style={s.introLabel}>{streakIntro === 0 ? 'DAY ONE STARTS NOW' : 'DAY STREAK'}</Text>
@@ -1830,12 +1970,12 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 18, paddingTop: 56, paddingBottom: 40, gap: 14 },
   landingScroll: { paddingHorizontal: 26, paddingTop: 56, paddingBottom: 36 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 38, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
+  headTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 38, fontWeight: '800', letterSpacing: 0.3, textTransform: 'uppercase' },
   headBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
   brand: { color: C.text, fontFamily: BODY, fontSize: 12, fontWeight: '800', letterSpacing: 2.5 },
   logo: { width: 30, height: 30, borderRadius: 7 },
   eyebrow: { color: C.sub, fontFamily: BODY, fontSize: 11, fontWeight: '800', letterSpacing: 2.4 },
-  grind: { color: C.text, fontFamily: DISPLAY, fontSize: 76, fontWeight: '700', lineHeight: 78, letterSpacing: 0.5, marginTop: 16, textTransform: 'uppercase' },
+  grind: { color: C.text, fontFamily: DISPLAY, fontSize: 64, fontWeight: '800', lineHeight: 66, letterSpacing: 0.5, marginTop: 16, textTransform: 'uppercase' },
   landingRule: { width: 44, height: 3, backgroundColor: '#FFFFFF', marginTop: 30 },
   landingKicker: { color: C.sub, fontFamily: BODY, fontSize: 11, fontWeight: '800', letterSpacing: 3, marginTop: 16 },
   welcome: { color: C.sub, fontFamily: BODY, fontSize: 14, marginTop: 18 },
@@ -1843,7 +1983,7 @@ const s = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 22 },
   tagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent },
   tagText: { color: C.text, fontFamily: BODY, fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
-  landingSub: { color: C.text, fontFamily: DISPLAY, fontSize: 34, fontWeight: '600', lineHeight: 40, letterSpacing: 0.3, marginTop: 28, textTransform: 'uppercase' },
+  landingSub: { color: C.text, fontFamily: DISPLAY, fontSize: 30, fontWeight: '800', lineHeight: 36, letterSpacing: 0.3, marginTop: 28, textTransform: 'uppercase' },
   landingBody: { color: C.sub, fontFamily: BODY, fontSize: 14, lineHeight: 21, marginTop: 14, maxWidth: 300 },
   darkBtn: { backgroundColor: C.card2, borderRadius: 16, paddingVertical: 18, alignItems: 'center' },
   darkBtnText: { color: C.text, fontFamily: BODY, fontSize: 15, fontWeight: '700' },
@@ -1870,7 +2010,7 @@ const s = StyleSheet.create({
   divider: { height: 1, backgroundColor: C.line, marginVertical: 8 },
   barTrack: { height: 5, borderRadius: 3, backgroundColor: '#2C2C32', marginVertical: 8, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 3 },
-  mainBtn: { backgroundColor: '#FFFFFF', borderRadius: 16, paddingVertical: 17, alignItems: 'center' },
+  mainBtn: { backgroundColor: '#B7FF00', borderRadius: 16, paddingVertical: 17, alignItems: 'center' },
   mainBtnText: { color: '#000000', fontFamily: BODY, fontSize: 15, fontWeight: '800' },
   ghostBtn: { backgroundColor: C.card2, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
   ghostBtnText: { color: C.text, fontFamily: BODY, fontSize: 14, fontWeight: '700' },
@@ -1921,13 +2061,13 @@ const s = StyleSheet.create({
   introNum: { color: C.text, fontFamily: BODY, fontSize: 88, fontWeight: '800', letterSpacing: -2, lineHeight: 92 },
   introLabel: { color: C.sub, fontFamily: BODY, fontSize: 12, fontWeight: '800', letterSpacing: 3 },
   introBarTrack: { width: 180, height: 4, borderRadius: 2, backgroundColor: '#2C2C32', overflow: 'hidden' },
-  introBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 2 },
+  introBarFill: { height: '100%', backgroundColor: '#B7FF00', borderRadius: 2 },
   startCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   playBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 16 },
   searchInput: { flex: 1, color: C.text, fontFamily: BODY, fontSize: 15, paddingVertical: 15 },
-  detailTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 40, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
+  detailTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 36, fontWeight: '800', letterSpacing: 0.3, textTransform: 'uppercase' },
   exTitle: { color: C.text, fontFamily: BODY, fontSize: 19, fontWeight: '800', marginTop: 10 },
   timer: { color: C.text, fontFamily: BODY, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
   setHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
@@ -1993,4 +2133,10 @@ const s = StyleSheet.create({
   bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row',
     backgroundColor: '#000000', borderTopColor: C.line, borderTopWidth: 1, paddingTop: 14, paddingBottom: 28 },
   tabBtn: { flex: 1, alignItems: 'center' },
+  slideNotif: { position: 'absolute', top: 52, left: 14, right: 14, zIndex: 30, flexDirection: 'row',
+    alignItems: 'center', gap: 10, backgroundColor: '#1E1E22', borderRadius: 18, paddingHorizontal: 16,
+    paddingVertical: 14, borderColor: 'rgba(183,255,0,0.45)', borderWidth: 1,
+    shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
+  qrBox: { width: 78, height: 78, backgroundColor: '#fff', borderRadius: 10, padding: 6,
+    flexDirection: 'row', flexWrap: 'wrap', gap: 1 },
 });

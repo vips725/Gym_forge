@@ -138,11 +138,11 @@ export function Hero3D({ height = 230 }: { height?: number }) {
     camera.position.set(0, 1.5, 7); camera.lookAt(0, 1.1, 0);
     scene.add(new THREE.AmbientLight(0xffffff, 0.5));
     const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.8); rim.position.set(-4, 3, -3); scene.add(rim);
+    const rim = new THREE.DirectionalLight(0xb7ff00, 1.2); rim.position.set(-4, 3, -3); scene.add(rim);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48),
       new THREE.MeshStandardMaterial({ color: 0x101013, roughness: 0.9 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xb7ff00, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 1.85, 72), ringMat);
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
     const orbit = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.012, 8, 90),
@@ -152,7 +152,7 @@ export function Hero3D({ height = 230 }: { height?: number }) {
     // Dumbbell: bar + plates
     const steel = new THREE.MeshStandardMaterial({ color: 0xd8d8de, roughness: 0.3, metalness: 0.75 });
     const plateMat = new THREE.MeshStandardMaterial({ color: 0x232328, roughness: 0.45, metalness: 0.35 });
-    const plateEdge = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.2 });
+    const plateEdge = new THREE.MeshStandardMaterial({ color: 0xb7ff00, roughness: 0.35, metalness: 0.2 });
     const bell = new THREE.Group(); bell.position.y = 1.35; scene.add(bell);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.1, 20), steel);
     bar.rotation.z = Math.PI / 2; bar.castShadow = true; bell.add(bar);
