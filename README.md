@@ -76,3 +76,13 @@ Copy `.env.example` to `.env`, add keys there (never commit `.env`), then replac
 each service body with the API call. Current demo logic is honest and labelled in-app:
 food suggestions are user-confirmed, coach is rule-based on the form library,
 muscle change is estimated from logged data. No keys are in this repo.
+
+## Rewards, invite & anti-quit design (v6)
+- Points: workout +50, streak day +20, new PR +100, friend joins +50,
+  meal +10, cheer +5. Rewards store: Protein Bar 500 pts, shaker, guest
+  pass, towel, form-check session. Redeem shows an in-app code (demo).
+- Invite: personal code (GF-XXXX-0000), copy link, WhatsApp share,
+  add friend by code (+50 pts).
+- Why people quit, solved in-app: Comeback Mode (5-min, no guilt, streak
+  never resets), daily variety, friend accountability, visible kg graphs,
+  beginner 5-minute start. Quests with claimable points on Workouts.
