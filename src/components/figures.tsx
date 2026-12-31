@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import type { Pose } from '../data/exercises';
+import * as THREE from 'three';
 
 const ACCENT = '#FFFFFF';
 
@@ -12,7 +13,6 @@ export function Figure3D({ height = 240, intensity = 1 }: { height?: number; int
     if (Platform.OS !== 'web' || !ref.current) return;
     let raf = 0; let renderer: any; let dead = false;
     (async () => {
-      const THREE = await (Function('u', 'return import(u)') as any)('https://unpkg.com/three@0.180.0/build/three.module.js');
       if (dead || !ref.current) return;
       const el = ref.current as HTMLElement;
       const w = el.clientWidth || 340;

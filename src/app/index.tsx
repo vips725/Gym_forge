@@ -8,12 +8,13 @@ import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, Tex
 import Svg, { Circle } from 'react-native-svg';
 import { LayoutGrid, CalendarDays, BarChart3, MessageCircle, SlidersHorizontal, Plus, Search,
   ChevronRight, ArrowLeft, Check, Send, Camera, Timer, Settings, Dumbbell, Users, Utensils,
-  BookOpen, Sparkles, Play, Pause, Trophy, Flame, Wind, TriangleAlert, X } from 'lucide-react';
+  BookOpen, Play, Pause, Trophy, Flame, Wind, TriangleAlert, X, Gift, UserPlus, Copy, Share2, Coins, Zap, HeartHandshake, Shuffle, TrendingUp, Clock3 } from 'lucide-react';
 
 import { BADGES, DAILY_KCAL_GOAL, GOALS, QUICK_MEALS, SEED_FRIENDS, TEAM_CHALLENGE, type Friend } from '../data/seed';
 import { XP_CHEER, XP_MEAL, XP_ONBOARDING, badgeEarned, leaderboard as buildLeaderboard,
   levelOf, levelProgress, teamProgress, totalCalories, xpToNextLevel } from '../services/game';
 import { loadState, saveState } from '../services/storage';
+import { useFonts } from 'expo-font';
 import { EXERCISE_DETAILS } from '../data/exercises';
 import { ACTIVATION, EX_ACTIVATION, EX_FORM, EX_PHOTO, FRIEND_LIFTS, LIBRARY, MUSCLES, PHOTOS, ROUTINES, emptySets, kgHistory, type LibExercise, type SetLog } from '../data/library';
 import { PORTIONS, estimateMealFromPhoto, mealTotals, type FoodItem } from '../services/mealVision';
@@ -24,8 +25,8 @@ import { QUICK_PROMPTS, askCoach } from '../services/coach';
 const C = { bg: '#000000', card: '#17171A', card2: '#1E1E22', card3: '#26262C',
   accent: '#FFFFFF', accentText: '#000000', text: '#FFFFFF', sub: '#9B9BA1', faint: '#5F5F66',
   line: 'rgba(255,255,255,0.07)' };
-const DISPLAY = Platform.OS === 'web' ? 'Oswald, "Arial Narrow", sans-serif' : undefined;
-const BODY = Platform.OS === 'web' ? 'Manrope, system-ui, sans-serif' : undefined;
+const DISPLAY = 'Oswald';
+const BODY = 'Manrope';
 
 type ChatMsg = { id: number; from: string; text: string; kind?: 'cheer' | 'nudge' | 'invite' };
 const SEED_CHAT: ChatMsg[] = [
@@ -183,7 +184,22 @@ const PPT_SOLUTIONS: [string, string][] = [
   ['Gen Z', '3D form, photo calories, body-photo progress and shareable streaks — built to show friends, not to lecture.'],
 ];
 
+const REWARDS = [
+  { id:'protein-bar', name:'Protein Bar', cost:500, note:'20g protein · redeem at partner gym counter', tag:'MOST WANTED' },
+  { id:'shaker', name:'GymForge Shaker', cost:900, note:'700 ml · leak-proof', tag:'GEAR' },
+  { id:'guest-pass', name:'1-Day Guest Pass', cost:1500, note:'Bring a friend free for one session', tag:'WITH FRIENDS' },
+  { id:'towel', name:'Training Towel', cost:700, note:'Quick-dry microfibre', tag:'GEAR' },
+  { id:'coach-check', name:'Form Check Session', cost:2000, note:'15-min coach review of your lifts', tag:'COACH' },
+];
+const QUIT_FIXES: [string,string,string][] = [
+  ['Missed a day, guilt starts','Comeback Mode','No streak reset, no guilt. One 5-minute session and you are back.'],
+  ['Workout feels boring','New split every day','Chest, back, legs, variety + quests, so no two days feel same.'],
+  ['Training alone, no push','Friends keep you honest','Invite friends, cheer, nudge, compare Lat Pulldown progress.'],
+  ['No progress visible','Every kg is graphed','Sets, volume, PRs and body photos show proof you are moving.'],
+  ['Too hard on day one','Start at 5 minutes','Beginner full body, no equipment. Small wins first, heavy later.'],
+];
 export default function App() {
+  const [fontsLoaded] = useFonts({ Oswald: require('../../assets/fonts/Oswald-Bold.ttf'), Manrope: require('../../assets/fonts/Manrope.ttf') });
   const { width, height } = useWindowDimensions();
   const isDesktop = width >= 560;
   const [stage, setStage] = useState<'landing' | 'onboarding' | 'app'>('landing');
@@ -192,7 +208,11 @@ export default function App() {
   const [name, setName] = useState(''); const [goal, setGoal] = useState(GOALS[0]);
   const [xp, setXp] = useState(0); const [streak, setStreak] = useState(0);
   const [checkins, setCheckins] = useState(0); const [cheers, setCheers] = useState(0);
-  const [friends] = useState(SEED_FRIENDS);
+  const [friends, setFriends] = useState(SEED_FRIENDS);
+  const [points, setPoints] = useState(0); const [redeemed, setRedeemed] = useState<string[]>([]);
+  const [pointsLog, setPointsLog] = useState<{label:string;pts:number}[]>([]);
+  const [showRewards, setShowRewards] = useState(false); const [showInvite, setShowInvite] = useState(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState(''); const [claimedQuests, setClaimedQuests] = useState<string[]>([]);
   const [cheered, setCheered] = useState<string[]>([]); const [nudged, setNudged] = useState<string[]>([]);
   const [meals, setMeals] = useState<{ name: string; kcal: number }[]>([]);
   const [customMeal, setCustomMeal] = useState(''); const [customKcal, setCustomKcal] = useState('');
@@ -235,26 +255,22 @@ export default function App() {
   const pop = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const l = document.createElement('link'); l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@500;600;700;800&display=swap';
-      document.head.appendChild(l); document.body.style.background = '#000000';
-    }
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.body.style.background = '#000000';
     const saved = loadState();
     if (saved) { setName(saved.name); setGoal(saved.goal); setXp(saved.xp); setStreak(saved.streak);
       setCheckins(saved.checkins); setCheers(saved.cheers); setCheered(saved.cheered);
       setNudged(saved.nudged); setCompletedDates(saved.completedDates || []);
-      setDoneToday((saved.completedDates || []).includes(TODAY_ISO)); setMeals(saved.meals); setOnboarded(true); }
+      setDoneToday((saved.completedDates || []).includes(TODAY_ISO)); setMeals(saved.meals); setPoints((saved as any).points||0); setRedeemed((saved as any).redeemed||[]); setOnboarded(true); }
     try { const raw = localStorage.getItem('gymforge-body-photos');
       if (raw) setBodyPhotos(JSON.parse(raw)); } catch {}
   }, []);
   useEffect(() => { if (!onboarded) return;
-    saveState({ name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates });
+    saveState({ name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates, points, redeemed } as any);
     try { const em = localStorage.getItem('gymforge-session');
       if (em) { const all = accounts(); if (all[em]) {
         all[em].state = { name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates };
         localStorage.setItem('gymforge-accounts', JSON.stringify(all)); } } } catch {}
-  }, [onboarded, name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates]);
+  }, [onboarded, name, goal, xp, streak, checkins, cheers, cheered, nudged, doneToday, meals, completedDates, points, redeemed]);
   useEffect(() => { if (restLeft <= 0) return;
     const id = setTimeout(() => setRestLeft(restLeft - 1), 1000); return () => clearTimeout(id); }, [restLeft]);
   useEffect(() => { if (!sessionStart) return;
@@ -272,10 +288,27 @@ export default function App() {
   const gainXp = (n: number) => { setXp((x) => x + n);
     Animated.sequence([Animated.timing(pop, { toValue: 1.15, duration: 150, useNativeDriver: true }),
       Animated.timing(pop, { toValue: 1, duration: 220, useNativeDriver: true })]).start(); };
+  const award = (pts:number,label:string) => { setPoints((v)=>v+pts); setPointsLog((l)=>[{label,pts},...l].slice(0,8)); };
+  const inviteCode = 'GF-' + ((name||'YOU').replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase()||'YOU') + '-' + String(1000 + ((name||'You').length*137)%9000);
+  const copyInvite = async () => { const link = `https://gymforge.app/join/${inviteCode}`;
+    try { await (navigator as any).clipboard.writeText(`Train with me on GymForge. Join my circle: ${link} (code ${inviteCode})`); } catch {}
+    showToast('INVITE LINK COPIED · SHARE WITH A FRIEND'); };
+  const redeem = (r:any) => { if (redeemed.includes(r.id)) { showToast('ALREADY REDEEMED · SHOW CODE AT COUNTER'); return; }
+    if (points < r.cost) { showToast(`NEED ${r.cost-points} MORE POINTS FOR ${r.name.toUpperCase()}`); return; }
+    setPoints((v)=>v-r.cost); setRedeemed([...redeemed,r.id]);
+    setPointsLog((l)=>[{label:`Redeemed ${r.name}`,pts:-r.cost},...l].slice(0,8));
+    showToast(`${r.name.toUpperCase()} UNLOCKED · CODE GF-${r.id.toUpperCase()}-2026`); };
+  const addFriendByCode = () => { const code=inviteCodeInput.trim().toUpperCase();
+    if (code.length<4) { showToast('ENTER A FRIEND CODE LIKE GF-AARA-1234'); return; }
+    const fname = code.replace('GF-','').split('-')[0]; const pretty = fname.charAt(0)+fname.slice(1).toLowerCase();
+    if (friends.some(f=>f.name.toLowerCase()===pretty.toLowerCase())) { showToast('ALREADY IN YOUR CIRCLE'); return; }
+    setFriends([...friends,{id:pretty.toLowerCase()+Date.now(),name:pretty,emoji:'',streak:1,xp:120,done:false,note:'Just joined your circle'}]);
+    setInviteCodeInput(''); award(50,'Friend joined your circle'); gainXp(20);
+    showToast(`${pretty.toUpperCase()} ADDED · +50 POINTS · +20 XP`); };
   const hashPw = (str: string) => { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return String(h); };
   const accounts = (): Record<string, any> => { try { return JSON.parse(localStorage.getItem('gymforge-accounts') || '{}'); } catch { return {}; } };
   const freshUser = () => { setXp(0); setStreak(0); setCheckins(0); setCheers(0); setCheered([]);
-    setNudged([]); setDoneToday(false); setCompletedDates([]); setMeals([]); setHistory([]); setLogs({}); setWeights([]); };
+    setNudged([]); setDoneToday(false); setCompletedDates([]); setMeals([]); setHistory([]); setLogs({}); setWeights([]); setPoints(0); setRedeemed([]); setPointsLog([]); setClaimedQuests([]); setFriends(SEED_FRIENDS); };
   const submitAuth = () => {
     const em = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setAuthError('Enter a valid email address.'); return; }
@@ -308,11 +341,11 @@ export default function App() {
     setOnboarded(true); setStage('app'); playStreakIntro(0); gainXp(XP_ONBOARDING); showToast('DEMO ACCOUNT · STREAK 0 · DAY 01'); };
   const cheer = (f: Friend) => { if (cheered.includes(f.id)) return;
     setCheered([...cheered, f.id]); setCheers((c) => c + 1); gainXp(XP_CHEER);
-    showToast(`YOU CHEERED ${f.name.toUpperCase()} · +5 XP`); };
+    award(5,'Cheered a friend'); showToast(`YOU CHEERED ${f.name.toUpperCase()} · +5 XP · +5 PTS`); };
   const nudge = (f: Friend) => { if (nudged.includes(f.id)) return;
     setNudged([...nudged, f.id]); showToast(`GENTLE NUDGE SENT TO ${f.name.toUpperCase()}`); };
   const addMeal = (n: string, k: number) => { if (!n || !k || k <= 0) return;
-    setMeals([{ name: n, kcal: k }, ...meals]); gainXp(XP_MEAL); showToast('MEAL LOGGED · +10 XP'); };
+    setMeals([{ name: n, kcal: k }, ...meals]); gainXp(XP_MEAL); award(10,'Meal logged'); showToast('MEAL LOGGED · +10 XP · +10 PTS'); };
 
   // ── Lyfta logging helpers ──
   const setsFor = (ex: LibExercise): SetLog[] => logs[ex.id] || emptySets(ex);
@@ -343,8 +376,11 @@ export default function App() {
       title: routine?.name || 'Workout', volume: Math.round(sessionVolume), sets: sessionSets }, ...history]);
     if (!doneToday) { setDoneToday(true); setCompletedDates((d) => [...new Set([...d, TODAY_ISO])]);
       setStreak((v) => v + 1); setCheckins((c) => c + 1); }
-    gainXp(100); setActiveRoutine(null); setSessionStart(null); setLogs({});
-    showToast(prHit ? `NEW PR · ${prHit.toUpperCase()} · +100 XP` : 'WORKOUT SAVED · +100 XP · CIRCLE NOTIFIED');
+    gainXp(100);
+    const earned = 50 + (prHit?100:0) + (!doneToday?20:0);
+    award(earned, prHit?`Workout + new PR (${prHit})`:'Workout finished');
+    setActiveRoutine(null); setSessionStart(null); setLogs({});
+    showToast(prHit ? `NEW PR · ${prHit.toUpperCase()} · +100 XP · +${earned} PTS` : `WORKOUT SAVED · +100 XP · +${earned} PTS`);
   };
   const sendChat = (text: string, kind?: ChatMsg['kind']) => { if (!text.trim()) return;
     setChat((c) => [...c, { id: Date.now(), from: name || 'You', text: text.trim(), kind }]); setChatInput('');
@@ -424,6 +460,7 @@ export default function App() {
     </View>
   );
 
+  if (!fontsLoaded) return frame(<View style={{ flex: 1, backgroundColor: '#000' }} />);
   // ── Landing: Vipul's original editorial screen ──
   if (stage === 'landing') return frame(
     <ScrollView contentContainerStyle={s.landingScroll} showsVerticalScrollIndicator={false}>
@@ -437,11 +474,16 @@ export default function App() {
       <View style={{ height: 64 }} />
       <Text style={s.eyebrow}>— EST. 2026</Text>
       <Text style={s.grind}>THE{'\n'}GRIND{'\n'}NEVER{'\n'}STOPS.</Text>
-      <Text style={s.welcome}>Welcome to GymForge.</Text>
-      <View style={s.tagPill}><View style={s.tagDot} /><Text style={s.tagText}>YOUR FITNESS COMPANION</Text></View>
+      <View style={s.landingRule} />
+      <Text style={s.landingKicker}>TRAIN TOGETHER · STAY CONSISTENT</Text>
       <Text style={s.landingSub}>Make your body <Text style={{ color: C.sub }}>healthier</Text>{'\n'}and stronger</Text>
       <Text style={s.landingBody}>Log workouts like a pro, build habits with your friends — and never train alone again.</Text>
-      <View style={{ height: 44 }} />
+      <View style={s.landingStats}>
+        {[['50','pts / workout'],['100','pts / new PR'],['500','pts = protein bar']].map(([n,l])=>(
+          <View key={l} style={{flex:1}}><Text style={s.landingStatNum}>{n}</Text><Text style={s.rowFine}>{l}</Text></View>))}
+      </View>
+      <Text style={s.landingBody}>Train with friends. Earn points for every workout, streak day and PR. Redeem them for real rewards.</Text>
+      <View style={{ height: 30 }} />
       <Pressable onPress={() => setStage(onboarded ? 'app' : 'onboarding')} style={s.darkBtn}>
         <Text style={s.darkBtnText}>Get Started  →</Text></Pressable>
       <Pressable onPress={() => setStage(onboarded ? 'app' : 'onboarding')} style={{ alignItems: 'center', paddingVertical: 16 }}>
@@ -488,39 +530,40 @@ export default function App() {
   );
 
 
-  // ── Routine detail: click Chest+Tricep -> its exercises (Lyfta pattern) ──
+  // ── Routine detail: click Chest+Tricep -> EXERCISE LIST first (Hevy/Lyfta) ──
   if (routineDetail && !libDetail) { const r = ROUTINES.find((x) => x.id === routineDetail)!;
     const exs = r.exerciseIds.map((id) => LIBRARY.find((e) => e.id === id)!).filter(Boolean);
     const act = ACTIVATION[r.id]; return frame(
     <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: 60 }]} showsVerticalScrollIndicator={false}>
       <View style={s.headRow}>
         <Pressable onPress={() => setRoutineDetail(null)} style={s.headBtn}><ArrowLeft size={18} color={C.text} /></Pressable>
-        <Text style={s.rowFine}>{r.day.toUpperCase()}</Text>
-        <Pressable onPress={() => { setRoutineDetail(null); startRoutine(r.id); }} style={s.playBtn}><Play size={20} color="#000" /></Pressable>
+        <Text style={s.rowFine}>{r.day.toUpperCase()} · {exs.length} EXERCISES</Text>
+        <View style={{ width: 44 }} />
       </View>
       <Text style={s.detailTitle}>{r.name}</Text>
-      <Image source={{ uri: PHOTOS.gym }} style={s.heroPhoto} resizeMode="cover" />
-      <Card>
-        <Text style={s.cardTitle}>Muscles activating today</Text>
-        <MuscleMap primary={act.primary} secondary={act.secondary} />
-        <Text style={s.body}>{act.note}</Text>
-      </Card>
-      <Text style={s.sectionLabel}>Exercises · tap for 3D form + kg graph</Text>
+      <Text style={s.body}>Tap any exercise for 3D form, muscle activation and your kg graph.</Text>
+      <Text style={s.sectionLabel}>Exercises</Text>
       <Card style={{ paddingVertical: 6 }}>
-        {exs.map((ex, i) => (
+        {exs.map((ex, i) => { const doneSets = (logs[ex.id] || []).filter((x) => x.done).length;
+          const totalSets = (logs[ex.id] || emptySets(ex)).length; return (
           <Pressable key={ex.id} onPress={() => setLibDetail(ex.id)}
             style={[s.listRow, i === exs.length - 1 && { borderBottomWidth: 0 }]}>
             <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.exPhoto} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={s.rowName}>{ex.name}</Text>
               <Text style={s.rowSub}>{ex.muscle} · {ex.equipment} · {EX_ACTIVATION[ex.id]?.[0]?.[0]} {EX_ACTIVATION[ex.id]?.[0]?.[1]}% activation</Text>
-              <Text style={s.rowFine}>PR {prs[ex.id] ?? ex.pr} kg · prev {ex.prevWeight ? `${ex.prevWeight} kg × ${ex.prevReps}` : `${ex.prevReps} reps`}</Text>
+              <Text style={s.rowFine}>{doneSets}/{totalSets} sets done · PR {prs[ex.id] ?? ex.pr} kg · prev {ex.prevWeight ? `${ex.prevWeight} kg × ${ex.prevReps}` : `${ex.prevReps} reps`}</Text>
             </View>
-            <ChevronRight size={17} color={C.faint} />
-          </Pressable>
-        ))}
+            {doneSets > 0 ? <Check size={17} color="#FFFFFF" /> : <ChevronRight size={17} color={C.faint} />}
+          </Pressable> ); })}
       </Card>
-      <MainButton label={`Start ${r.name}`} onPress={() => { setRoutineDetail(null); startRoutine(r.id); }} />
+      <MainButton label={`Start ${r.name} session`} onPress={() => { setRoutineDetail(null); startRoutine(r.id); }} />
+      <Text style={s.sectionLabel}>Muscles activating today</Text>
+      <Card>
+        <MuscleMap primary={act.primary} secondary={act.secondary} />
+        <Text style={s.body}>{act.note}</Text>
+      </Card>
+      <Image source={{ uri: PHOTOS.gym }} style={s.heroPhoto} resizeMode="cover" />
     </ScrollView> ); }
 
   // ── Library exercise detail: photo, 3D, activation %, kg graph, form ──
@@ -538,13 +581,44 @@ export default function App() {
         <Text style={s.rowName}>PR {prs[ex.id] ?? ex.pr} kg</Text>
       </View>
       <Text style={s.detailTitle}>{ex.name}</Text>
-      <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.heroPhoto} resizeMode="cover" />
-      <Card style={{ padding: 8 }}><Figure3D height={230} intensity={1} /></Card>
+      <Text style={s.sectionLabel}>3D form animation</Text>
+      <Card style={{ padding: 8 }}><Figure3D height={260} intensity={1} /></Card>
       <Text style={s.fine}>3D animation — watch joint path and depth before you lift.</Text>
       <Card><AnimatedForm poses={EXERCISE_DETAILS[ex.detailIdx ?? 1].poses} /></Card>
-      <Text style={s.sectionLabel}>Muscle activation — sabse zyada kahan</Text>
-      <Card><ActivationBars exId={ex.id} />
-        <Text style={s.fine}>White = highest activation in this exercise. Grey = support muscles.</Text></Card>
+      <Text style={s.sectionLabel}>Muscles — sabse zyada activation kahan</Text>
+      <Card>
+        <MuscleMap primary={[(EX_ACTIVATION[ex.id]?.[0]?.[0] as string) || ex.muscle]}
+          secondary={(EX_ACTIVATION[ex.id] || []).slice(1).map((x) => x[0] as string)} />
+        <View style={s.divider} />
+        <ActivationBars exId={ex.id} />
+        <Text style={s.fine}>White = highest activation in this exercise. Grey = support muscles.</Text>
+      </Card>
+      <Text style={s.sectionLabel}>Your sets today</Text>
+      <Card>
+        <View style={s.setHead}>
+          <Text style={[s.setHeadText, { width: 28, textAlign: 'center' }]}>SET</Text>
+          <Text style={[s.setHeadText, { width: 92 }]}>PREVIOUS</Text>
+          <Text style={[s.setHeadText, { flex: 1, textAlign: 'center' }]}>KG</Text>
+          <Text style={[s.setHeadText, { flex: 1, textAlign: 'center' }]}>REPS</Text>
+          <View style={{ width: 34 }} />
+        </View>
+        {setsFor(ex).map((st, i) => (
+          <View key={i} style={[s.setRow, st.done && s.setRowDone]}>
+            <Text style={[s.setNum, { width: 28 }]}>{i + 1}</Text>
+            <Text numberOfLines={1} style={[s.prevText, { width: 92 }]}>{ex.prevWeight ? `${ex.prevWeight} kg × ${ex.prevReps}` : `${ex.prevReps} reps`}</Text>
+            <TextInput value={st.weight} onChangeText={(v) => updateSet(ex, i, { weight: v })}
+              keyboardType="numeric" style={[s.setInput, { flex: 1 }]} placeholderTextColor={C.faint} />
+            <TextInput value={st.reps} onChangeText={(v) => updateSet(ex, i, { reps: v })}
+              keyboardType="numeric" style={[s.setInput, { flex: 1 }]} placeholderTextColor={C.faint} />
+            <Pressable onPress={() => updateSet(ex, i, { done: !st.done })}
+              style={[s.doneBtn, st.done && s.doneBtnOn]}>
+              <Check size={16} color={st.done ? '#000000' : C.faint} /></Pressable>
+          </View>))}
+        <Pressable onPress={() => addSet(ex)} style={s.addSet}>
+          <Plus size={15} color={C.sub} /><Text style={s.addSetText}>Add set</Text></Pressable>
+        <Text style={s.fine}>{setsFor(ex).filter((x) => x.done).length}/{setsFor(ex).length} sets done — tick a set and today's kg bar updates below.</Text>
+      </Card>
+      <Image source={{ uri: EX_PHOTO[ex.muscle] }} style={s.heroPhoto} resizeMode="cover" />
       <Text style={s.sectionLabel}>Kg lifted — last 6 sessions</Text>
       <Card>
         <View style={s.rowBetween}><Text style={s.cardTitle}>Top set</Text>
@@ -790,6 +864,65 @@ export default function App() {
     </ScrollView>
   );
 
+  // ── Rewards store: points -> protein bar etc ──
+  if (showRewards) return frame(
+    <ScrollView contentContainerStyle={[s.scroll,{paddingBottom:60}]} showsVerticalScrollIndicator={false}>
+      <View style={s.headRow}><Text style={s.headTitle}>Rewards</Text>
+        <Pressable onPress={()=>setShowRewards(false)} style={s.headBtn}><X size={18} color={C.text}/></Pressable></View>
+      <Card>
+        <View style={s.rowBetween}><View><Text style={s.rowSub}>Your points balance</Text>
+          <Text style={s.hugeNum}>{points} <Text style={s.hugeUnit}>pts</Text></Text></View>
+          <Coins size={34} color={C.text}/></View>
+        <Bar value={Math.min(1,points/500)}/>
+        <Text style={s.fine}>{points>=500?'Protein Bar unlocked — redeem below.':`${500-points} pts to a free Protein Bar.`} Workout +50 · streak day +20 · new PR +100 · friend joins +50.</Text>
+      </Card>
+      <Text style={s.sectionLabel}>Redeem points</Text>
+      {REWARDS.map(r=>{const got=redeemed.includes(r.id); const can=points>=r.cost; return (
+        <Card key={r.id}>
+          <View style={s.rowBetween}><Text style={s.rowFine}>{r.tag}</Text><Text style={s.rowName}>{r.cost} pts</Text></View>
+          <Text style={s.cardTitle}>{r.name}</Text><Text style={s.rowSub}>{r.note}</Text>
+          <Bar value={Math.min(1,points/r.cost)}/>
+          <Pressable onPress={()=>redeem(r)} style={[s.mainBtn, !can&&!got&&{backgroundColor:C.card3}]}>
+            <Text style={[s.mainBtnText,!can&&!got&&{color:C.sub}]}>{got?`Redeemed · code GF-${r.id.toUpperCase()}-2026`:can?`Redeem ${r.name}`:`${r.cost-points} pts more`}</Text>
+          </Pressable>
+        </Card>);})}
+      <Text style={s.sectionLabel}>How points are earned</Text>
+      <Card style={{paddingVertical:6}}>
+        {[['Finish a workout','+50 pts'],['New personal record (PR)','+100 pts'],['Streak day check-in','+20 pts'],['Friend joins your circle','+50 pts'],['Log a meal / cheer a friend','+10 / +5 pts']].map(([a,b],i,arr)=>(
+          <View key={a} style={[s.listRow,i===arr.length-1&&{borderBottomWidth:0}]}>
+            <Zap size={16} color={C.sub}/><Text style={[s.rowName,{flex:1}]}>{a}</Text><Text style={s.rowName}>{b}</Text></View>))}
+      </Card>
+      {pointsLog.length?<><Text style={s.sectionLabel}>Recent points</Text>
+        <Card style={{paddingVertical:6}}>{pointsLog.map((l,i)=>(
+          <View key={i} style={[s.listRow,i===pointsLog.length-1&&{borderBottomWidth:0}]}>
+            <Text style={[s.rowName,{flex:1}]}>{l.label}</Text>
+            <Text style={s.rowName}>{l.pts>0?'+':''}{l.pts} pts</Text></View>))}</Card></>:null}
+      <Text style={s.fine}>Demo rewards store — codes are shown in-app. A real launch connects partner gyms and stores.</Text>
+    </ScrollView>);
+
+  // ── Invite friends ──
+  if (showInvite) return frame(
+    <ScrollView contentContainerStyle={[s.scroll,{paddingBottom:60}]} showsVerticalScrollIndicator={false}>
+      <View style={s.headRow}><Text style={s.headTitle}>Invite</Text>
+        <Pressable onPress={()=>setShowInvite(false)} style={s.headBtn}><X size={18} color={C.text}/></Pressable></View>
+      <Text style={s.body}>People quit alone. Invite friends, train together, keep each other consistent — and earn +50 points when a friend joins.</Text>
+      <Card>
+        <Text style={s.rowFine}>YOUR INVITE CODE</Text>
+        <Text style={s.inviteCode}>{inviteCode}</Text>
+        <Text style={s.rowSub}>gymforge.app/join/{inviteCode}</Text>
+        <MainButton label="Copy invite link" onPress={copyInvite}/>
+        <GhostButton label="Share on WhatsApp" onPress={()=>{try{window.open(`https://wa.me/?text=${encodeURIComponent('Train with me on GymForge — join my circle: gymforge.app/join/'+inviteCode)}`,'_blank');}catch{}}}/>
+      </Card>
+      <Text style={s.sectionLabel}>Add a friend by code</Text>
+      <Card>
+        <TextInput value={inviteCodeInput} onChangeText={setInviteCodeInput} placeholder="GF-AARA-1234"
+          placeholderTextColor={C.faint} autoCapitalize="characters" style={s.field}/>
+        <MainButton label="Add friend · +50 pts" onPress={addFriendByCode}/>
+      </Card>
+      <Text style={s.sectionLabel}>Your circle ({friends.length+1})</Text>
+      <Card style={{paddingVertical:6}}>{friends.map(friendRow)}</Card>
+    </ScrollView>);
+
   // ── Meals overlay ──
   if (showMeals) return frame(
     <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: 60 }]} showsVerticalScrollIndicator={false}>
@@ -991,6 +1124,21 @@ export default function App() {
               <Text style={s.rowFine}>{xpToNextLevel(xp)} XP to Level {levelOf(xp) + 1} · {checkins} check-ins · {BADGES.filter((b) => badgeEarned(b, checkins, cheers)).length}/{BADGES.length} badges · daily quest below</Text>
             </View>
           </Card>
+          <View style={s.grid2}>
+            <Pressable style={{flex:1}} onPress={()=>setShowRewards(true)}><Card style={{flex:1}}>
+              <View style={s.rowBetween}><Gift size={20} color={C.text}/><Text style={s.rowFine}>REWARDS</Text></View>
+              <Text style={s.hugeNum}>{points}</Text><Text style={s.rowSub}>points · {points>=500?'protein bar unlocked':`${500-points} to protein bar`}</Text>
+              <Bar value={Math.min(1,points/500)}/></Card></Pressable>
+            <Pressable style={{flex:1}} onPress={()=>setShowInvite(true)}><Card style={{flex:1}}>
+              <View style={s.rowBetween}><UserPlus size={20} color={C.text}/><Text style={s.rowFine}>INVITE</Text></View>
+              <Text style={s.bigNum}>Bring a friend</Text><Text style={s.rowSub}>Code {inviteCode} · +50 pts when they join</Text>
+            </Card></Pressable>
+          </View>
+          {!doneToday ? <Card>
+            <View style={s.rowBetween}><Text style={s.cardTitle}>Comeback Mode</Text><Clock3 size={20} color={C.sub}/></View>
+            <Text style={s.body}>Missed a day? No guilt, streak does not reset. 5 minutes today and you are back on track.</Text>
+            <MainButton label="Start 5-minute comeback · +50 pts" onPress={()=>setRoutineDetail('r3')}/>
+          </Card> : null}
           <View>
             <Image source={{ uri: PHOTOS.gym }} style={s.heroPhoto} resizeMode="cover" />
             <Text style={s.heroCaption}>Every rep moves you forward.</Text>
@@ -1010,7 +1158,7 @@ export default function App() {
                   <Text style={s.cardTitle}>{r.name}</Text>
                   <Text style={s.rowSub}>{r.day} · {r.exerciseIds.length} exercises</Text>
                 </View>
-                <Pressable onPress={() => startRoutine(r.id)} style={s.playBtn}>
+                <Pressable onPress={() => setRoutineDetail(r.id)} style={s.playBtn}>
                   <Play size={20} color="#000" /></Pressable>
               </View>
               <MuscleMap primary={act.primary} secondary={act.secondary} />
@@ -1047,7 +1195,7 @@ export default function App() {
               <Text style={s.hugeNum}>{lbs(weekVolume).toLocaleString()} <Text style={s.hugeUnit}>lbs</Text></Text>
             </View>
           </Card>
-          <Pressable onPress={() => startRoutine('r3')}>
+          <Pressable onPress={() => setRoutineDetail('r3')}>
             <Card style={s.startCard}>
               <View style={{ flex: 1 }}>
                 <Text style={s.cardTitle}>{ROUTINES[2].name}</Text>
@@ -1114,6 +1262,27 @@ export default function App() {
               <View key={f.id} style={i === 2 ? { borderBottomWidth: 0 } : undefined}>{friendRow(f)}</View>
             ))}
           </Card>
+          <Text style={s.sectionLabel}>Quests · earn points</Text>
+          <Card style={{paddingVertical:6}}>
+            {([['q1','Finish today\'s workout',50,doneToday],['q2','Cheer a friend',5,cheers>0],['q3','Log a meal',10,meals.length>0],['q4','Invite a friend to your circle',50,false]] as const).map(([id,label,pts,ready],i,arr)=>{
+              const claimed=claimedQuests.includes(id); return (
+              <View key={id} style={[s.listRow,i===arr.length-1&&{borderBottomWidth:0}]}>
+                <Trophy size={17} color={claimed?C.text:C.faint}/>
+                <View style={{flex:1}}><Text style={s.rowName}>{label}</Text><Text style={s.rowFine}>+{pts} points</Text></View>
+                <Pressable disabled={!ready||claimed} onPress={()=>{setClaimedQuests([...claimedQuests,id]);award(pts,label);showToast(`QUEST COMPLETE · +${pts} PTS`);}}
+                  style={[s.pill,claimed&&s.pillOn,!ready&&{opacity:0.4}]}>
+                  <Text style={[s.pillText,claimed&&{color:'#000'}]}>{claimed?'Claimed':ready?'Claim':'Locked'}</Text></Pressable>
+              </View>);})}
+          </Card>
+          <Text style={s.sectionLabel}>Why people quit the gym — solved</Text>
+          <Card style={{paddingVertical:6}}>
+            {QUIT_FIXES.map(([why,fix,how],i)=>(
+              <View key={why} style={[s.listRow,i===QUIT_FIXES.length-1&&{borderBottomWidth:0}]}>
+                <HeartHandshake size={18} color={C.sub}/>
+                <View style={{flex:1}}><Text style={s.rowFine}>{why.toUpperCase()}</Text>
+                  <Text style={s.rowName}>{fix}</Text><Text style={s.rowSub}>{how}</Text></View>
+              </View>))}
+          </Card>
           <Text style={s.sectionLabel}>How GymForge solves the problem</Text>
           <Card style={{ paddingVertical: 6 }}>
             {PPT_SOLUTIONS.map(([k, v], i) => (
@@ -1128,7 +1297,7 @@ export default function App() {
         </>}
 
         {tab === 'history' && <>
-          <ScreenHead title="History" onPlus={() => startRoutine('r3')} />
+          <ScreenHead title="History" onPlus={() => setRoutineDetail('r3')} />
           {dotCalendar}
           <View style={s.grid2}>
             <Card style={{ flex: 1 }}><Text style={s.bigNum}>{checkins}</Text>
@@ -1149,7 +1318,7 @@ export default function App() {
             ))}
           </Card> : <Card><Text style={s.body}>No workouts yet. Your calendar starts empty — finish one and today lights up.</Text>
             <View style={{ height: 12 }} />
-            <MainButton label="Start first workout" onPress={() => startRoutine('r3')} /></Card>}
+            <MainButton label="See first workout exercises" onPress={() => setRoutineDetail('r3')} /></Card>}
           <Text style={s.sectionLabel}>Personal records</Text>
           <Card style={{ paddingVertical: 6 }}>
             {LIBRARY.filter((e) => e.pr > 0).slice(0, 8).map((ex, i, a) => (
@@ -1164,6 +1333,12 @@ export default function App() {
 
         {tab === 'progress' && <>
           <ScreenHead title="Progress" onSliders={() => setShowPlaybook(true)} />
+          <Pressable onPress={()=>setShowRewards(true)}><Card>
+            <View style={s.rowBetween}><View><Text style={s.cardTitle}>Points & rewards</Text>
+              <Text style={s.rowSub}>PR +100 · workout +50 · protein bar at 500</Text></View>
+              <Text style={s.hugeNum}>{points}</Text></View>
+            <Bar value={Math.min(1,points/500)}/><Text style={s.fine}>Tap to open rewards store.</Text>
+          </Card></Pressable>
           <View style={s.grid2}>
             <Card style={{ flex: 1, minHeight: 150, justifyContent: 'space-between' }}>
               <Ring value={levelProgress(xp)} label={String(levelOf(xp))} />
@@ -1295,7 +1470,7 @@ export default function App() {
         </>}
 
         {tab === 'circle' && <>
-          <ScreenHead title="Circle" onPlus={() => showToast('INVITE LINK COPIED — SHARE IT WITH A FRIEND')} />
+          <ScreenHead title="Circle" onPlus={() => setShowInvite(true)} />
           <Card>
             <View style={s.rowBetween}>
               <Text style={s.cardTitle}>Team challenge</Text>
@@ -1316,8 +1491,9 @@ export default function App() {
               </View>
               <Users size={22} color={C.sub} />
             </View>
-            <MainButton label="Copy invite link · +20 XP when a friend joins"
-              onPress={() => showToast('INVITE LINK COPIED — SHARE IT WITH A FRIEND')} />
+            <Text style={s.inviteCode}>{inviteCode}</Text>
+            <MainButton label="Invite friends · +50 pts when they join" onPress={() => setShowInvite(true)} />
+            <GhostButton label="Copy invite link" onPress={copyInvite} />
           </Card>
           <Text style={s.sectionLabel}>Friends progression — who lifts how much</Text>
           <Card style={{ paddingVertical: 6 }}>
@@ -1421,11 +1597,8 @@ export default function App() {
         </View>
       ) : (
         <Pressable onPress={() => setCoachOpen(true)} style={s.coachFab}>
-          <View style={s.coachMark}><Text style={s.coachMarkText}>GF</Text></View>
-          <View>
-            <Text style={s.coachFabTitle}>Forge Coach</Text>
-            <Text style={s.coachFabSub}>Form · food · comeback</Text>
-          </View>
+          <Dumbbell size={22} color="#FFFFFF"/>
+          <Text style={s.coachFabSub}>COACH</Text>
         </Pressable>
       )}
       {streakIntro !== null ? (
@@ -1471,18 +1644,20 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 18, paddingTop: 56, paddingBottom: 40, gap: 14 },
   landingScroll: { paddingHorizontal: 26, paddingTop: 56, paddingBottom: 36 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headTitle: { color: C.text, fontFamily: BODY, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
+  headTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 38, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
   headBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
   brand: { color: C.text, fontFamily: BODY, fontSize: 12, fontWeight: '800', letterSpacing: 2.5 },
   logo: { width: 30, height: 30, borderRadius: 7 },
   eyebrow: { color: C.sub, fontFamily: BODY, fontSize: 11, fontWeight: '800', letterSpacing: 2.4 },
-  grind: { color: C.text, fontFamily: DISPLAY, fontSize: 64, fontWeight: '600', lineHeight: 66, marginTop: 14 },
+  grind: { color: C.text, fontFamily: DISPLAY, fontSize: 76, fontWeight: '700', lineHeight: 78, letterSpacing: 0.5, marginTop: 16, textTransform: 'uppercase' },
+  landingRule: { width: 44, height: 3, backgroundColor: '#FFFFFF', marginTop: 30 },
+  landingKicker: { color: C.sub, fontFamily: BODY, fontSize: 11, fontWeight: '800', letterSpacing: 3, marginTop: 16 },
   welcome: { color: C.sub, fontFamily: BODY, fontSize: 14, marginTop: 18 },
   tagPill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start',
     borderColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 22 },
   tagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent },
   tagText: { color: C.text, fontFamily: BODY, fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
-  landingSub: { color: C.text, fontFamily: BODY, fontSize: 27, fontWeight: '800', lineHeight: 34, marginTop: 26 },
+  landingSub: { color: C.text, fontFamily: DISPLAY, fontSize: 34, fontWeight: '600', lineHeight: 40, letterSpacing: 0.3, marginTop: 28, textTransform: 'uppercase' },
   landingBody: { color: C.sub, fontFamily: BODY, fontSize: 14, lineHeight: 21, marginTop: 14, maxWidth: 300 },
   darkBtn: { backgroundColor: C.card2, borderRadius: 16, paddingVertical: 18, alignItems: 'center' },
   darkBtnText: { color: C.text, fontFamily: BODY, fontSize: 15, fontWeight: '700' },
@@ -1555,7 +1730,7 @@ const s = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: 16, backgroundColor: C.card3, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 16 },
   searchInput: { flex: 1, color: C.text, fontFamily: BODY, fontSize: 15, paddingVertical: 15 },
-  detailTitle: { color: C.text, fontFamily: BODY, fontSize: 36, fontWeight: '800', letterSpacing: -0.5 },
+  detailTitle: { color: C.text, fontFamily: DISPLAY, fontSize: 40, fontWeight: '600', letterSpacing: 0.3, textTransform: 'uppercase' },
   exTitle: { color: C.text, fontFamily: BODY, fontSize: 19, fontWeight: '800', marginTop: 10 },
   timer: { color: C.text, fontFamily: BODY, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
   setHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
@@ -1596,14 +1771,17 @@ const s = StyleSheet.create({
   toast: { position: 'absolute', bottom: 104, alignSelf: 'center', backgroundColor: '#FFFFFF',
     borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, maxWidth: '92%', zIndex: 6 },
   toastText: { color: '#000000', fontFamily: BODY, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
-  coachFab: { position: 'absolute', right: 18, bottom: 104, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#FFFFFF', borderRadius: 999, paddingVertical: 8, paddingLeft: 8, paddingRight: 18, zIndex: 7,
-    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
+  coachFab: { position: 'absolute', right: 18, bottom: 104, width: 64, height: 64, alignItems: 'center', justifyContent: 'center', gap: 2,
+    backgroundColor: '#17171A', borderRadius: 32, borderColor: 'rgba(255,255,255,0.28)', borderWidth: 1, zIndex: 7,
+    shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   coachMark: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#000000',
     alignItems: 'center', justifyContent: 'center', borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
   coachMarkText: { color: '#FFFFFF', fontFamily: DISPLAY, fontSize: 15, fontWeight: '700', letterSpacing: 0.5 },
   coachFabTitle: { color: '#000000', fontFamily: BODY, fontSize: 13, fontWeight: '800', lineHeight: 16 },
-  coachFabSub: { color: '#5F5F66', fontFamily: BODY, fontSize: 10, fontWeight: '700', lineHeight: 13 },
+  coachFabSub: { color: '#FFFFFF', fontFamily: BODY, fontSize: 8, fontWeight: '800', letterSpacing: 1.6 },
+  inviteCode: { color: C.text, fontFamily: DISPLAY, fontSize: 34, fontWeight: '700', letterSpacing: 2 },
+  landingStats: { flexDirection: 'row', gap: 14, marginTop: 30, borderTopColor: C.line, borderTopWidth: 1, paddingTop: 18 },
+  landingStatNum: { color: C.text, fontFamily: DISPLAY, fontSize: 34, fontWeight: '700' },
   heroPhoto: { width: '100%', height: 190, borderRadius: 24, backgroundColor: C.card2 },
   heroCaption: { position: 'absolute', left: 18, bottom: 16, color: '#FFFFFF', fontFamily: DISPLAY,
     fontSize: 24, fontWeight: '600', letterSpacing: 0.4, textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
