@@ -46,7 +46,7 @@ const WEEK_PLAN = [
 ];
 const USP = [
   ['Forge Points, real rewards', 'Workout +50, PR +100. Rewards rotate every week — protein bar, protein shake, guest pass. Progress you can actually collect, not just watch.'],
-  ['Streak that never dies', 'Missed a day? Comeback Mode, 5 minutes, no guilt. Other apps punish you. We bring you back.'],
+  ['Duolingo-style streak restoring', 'Missed a day? Streak-freeze + 5-minute Comeback Mode restores your streak — never resets to zero, no guilt. Other apps punish you. We bring you back.'],
   ['Friends, not followers', 'Your circle sees check-ins live, cheers, nudges and trains together. Nobody notices a skipped day in other apps — here they do, kindly.'],
   ['Learn the muscle', 'Every exercise shows which muscle switches on, 3D machine form and your kg graph. Beginners stop guessing.'],
   ['Weekly team quest', 'One shared goal with friends, winnable every week. Collection of badges and rewards keeps day 2 and day 7 exciting.'],
@@ -1241,8 +1241,8 @@ export default function App() {
       </Card>
       <Card>
         <View style={s.rowBetween}><View style={{ flex: 1 }}>
-          <Text style={s.cardTitle}>Streak Freeze</Text>
-          <Text style={s.rowSub}>Life happens. Use a freeze and your streak survives a missed day — no guilt, no reset.</Text></View>
+          <Text style={s.cardTitle}>Duolingo-style Streak Restore</Text>
+          <Text style={s.rowSub}>Life happens. Use a freeze and your streak is restored after a missed day — count intact, no guilt, no reset to zero.</Text></View>
           <Text style={s.hugeNum}>{freezeTokens}</Text></View>
         <GhostButton label={freezeTokens ? 'Use freeze for a missed day' : 'Earn freezes by finishing quests'}
           onPress={() => { if (freezeTokens) { setFreezeTokens(freezeTokens - 1);
@@ -1374,8 +1374,8 @@ export default function App() {
             </Card></Pressable>
           </View>
           {!doneToday ? <Card>
-            <View style={s.rowBetween}><Text style={s.cardTitle}>Comeback Mode</Text><Clock3 size={20} color={C.sub}/></View>
-            <Text style={s.body}>Missed a day? No guilt, streak does not reset. 5 minutes today and you are back on track.</Text>
+            <View style={s.rowBetween}><Text style={s.cardTitle}>Comeback Mode · Streak Restore</Text><Clock3 size={20} color={C.sub}/></View>
+            <Text style={s.body}>Missed a day? Duolingo-style streak restoring — no guilt, streak does not reset. 5 minutes today restores it, count intact.</Text>
             <MainButton label="Start 5-minute comeback · +50 pts" onPress={()=>setRoutineDetail('r3')}/>
           </Card> : null}
           <View>
