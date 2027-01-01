@@ -71,6 +71,10 @@ button. One clear action per screen.
 All AI features run through service files, so real APIs plug in without UI changes:
 - `src/services/mealVision.ts` — `estimateMealFromPhoto()` → food vision API
 - `src/services/coach.ts` — `askCoach()` → LLM API
+- `src/services/shareCard.ts` — flex/share card: after a workout, a
+  1080×1920 story image (day split, volume, streak, Forge Points) to
+  share to Instagram Stories like Strava, or download as PNG. Public
+  progress is the anti-lonely loop — friends see it and pull you back.
 - `src/services/muscleEstimate.ts` — `estimateMuscleChange()` → body-composition vision API
 Copy `.env.example` to `.env`, add keys there (never commit `.env`), then replace
 each service body with the API call. Current demo logic is honest and labelled in-app:

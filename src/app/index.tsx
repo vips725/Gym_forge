@@ -23,6 +23,7 @@ import { estimateMuscleChange } from '../services/muscleEstimate';
 import { Hero3D } from '../components/figures';
 import { LIVE_SCRIPT, SEED_FEED, type LiveEvent } from '../services/realtime';
 import { QUICK_PROMPTS, askCoach } from '../services/coach';
+import { downloadFlexCard, shareFlexCard } from '../services/shareCard';
 
 const C = { bg: '#000000', card: '#17171A', card2: '#1E1E22', card3: '#26262C',
   accent: '#FFFFFF', accentText: '#000000', text: '#FFFFFF', sub: '#9B9BA1', faint: '#5F5F66',
@@ -44,11 +45,12 @@ const WEEK_PLAN = [
   ['SUN', 'Rest. Plan the week.', '—'],
 ];
 const USP = [
-  ['Forge Points, real rewards', 'Workout +50, PR +100. 500 points = a protein bar. Progress you can actually collect, not just watch.'],
+  ['Forge Points, real rewards', 'Workout +50, PR +100. Rewards rotate every week — protein bar, protein shake, guest pass. Progress you can actually collect, not just watch.'],
   ['Streak that never dies', 'Missed a day? Comeback Mode, 5 minutes, no guilt. Other apps punish you. We bring you back.'],
   ['Friends, not followers', 'Your circle sees check-ins live, cheers, nudges and trains together. Nobody notices a skipped day in other apps — here they do, kindly.'],
   ['Learn the muscle', 'Every exercise shows which muscle switches on, 3D machine form and your kg graph. Beginners stop guessing.'],
   ['Weekly team quest', 'One shared goal with friends, winnable every week. Collection of badges and rewards keeps day 2 and day 7 exciting.'],
+  ['Flex your progress', 'Finish a workout and share a story card — chest day, volume, streak, points — like Strava. Friends see it, reply, and you never train feeling alone.'],
 ];
 const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -227,13 +229,24 @@ const PPT_SOLUTIONS: [string, string][] = [
   ['Gen Z', '3D form, photo calories, body-photo progress and shareable streaks — built to show friends, not to lecture.'],
 ];
 
-const REWARDS = [
+// Rewards rotate every week — a new drop keeps points exciting, so there
+// is always a fresh reason to show up this week (protein bar one week,
+// protein shake the next, guest pass after that...).
+const REWARD_POOL = [
   { id:'protein-bar', name:'Protein Bar', cost:500, note:'20g protein · redeem at partner gym counter', tag:'MOST WANTED' },
+  { id:'protein-shake', name:'Protein Shake', cost:450, note:'Ready-to-drink shake after your session', tag:'THIS WEEK' },
   { id:'shaker', name:'GymForge Shaker', cost:900, note:'700 ml · leak-proof', tag:'GEAR' },
   { id:'guest-pass', name:'1-Day Guest Pass', cost:1500, note:'Bring a friend free for one session', tag:'WITH FRIENDS' },
   { id:'towel', name:'Training Towel', cost:700, note:'Quick-dry microfibre', tag:'GEAR' },
   { id:'coach-check', name:'Form Check Session', cost:2000, note:'15-min coach review of your lifts', tag:'COACH' },
+  { id:'creatine', name:'Creatine Trial Pack', cost:800, note:'7-day trial sachets from partner store', tag:'SUPPLEMENT' },
+  { id:'smoothie', name:'Recovery Smoothie', cost:600, note:'Banana-peanut smoothie at partner cafe', tag:'RECOVERY' },
 ];
+const weekIndex = (() => { const d = new Date(); const start = new Date(d.getFullYear(), 0, 1);
+  return Math.floor(((d.getTime() - start.getTime()) / 86400000 + start.getDay()) / 7); })();
+// This week's drop: 5 rewards, rotating by week; next week previewed too.
+const REWARDS = Array.from({ length: 5 }, (_, i) => REWARD_POOL[(weekIndex + i) % REWARD_POOL.length]);
+const NEXT_WEEK_REWARD = REWARD_POOL[(weekIndex + 5) % REWARD_POOL.length];
 const QUIT_FIXES: [string,string,string][] = [
   ['Missed a day, guilt starts','Comeback Mode','No streak reset, no guilt. One 5-minute session and you are back.'],
   ['Workout feels boring','New split every day','Chest, back, legs, variety + quests, so no two days feel same.'],
@@ -1003,7 +1016,8 @@ export default function App() {
         <Bar value={Math.min(1,points/500)}/>
         <Text style={s.fine}>{points>=500?'Protein Bar unlocked — redeem below.':`${500-points} pts to a free Protein Bar.`} Workout +50 · streak day +20 · new PR +100 · friend joins +50.</Text>
       </Card>
-      <Text style={s.sectionLabel}>Redeem points</Text>
+      <Text style={s.sectionLabel}>This week's rewards — new drop every Monday</Text>
+      <Text style={s.fine}>Rewards change every week: protein bar, protein shake, guest pass and more rotate in, so points always have a fresh target. Next week: {NEXT_WEEK_REWARD.name} ({NEXT_WEEK_REWARD.cost} pts).</Text>
       {REWARDS.map(r=>{const got=redeemed.includes(r.id); const can=points>=r.cost; return (
         <Card key={r.id}>
           <View style={s.rowBetween}><Text style={s.rowFine}>{r.tag}</Text><Text style={s.rowName}>{r.cost} pts</Text></View>
@@ -1875,17 +1889,43 @@ export default function App() {
         <X size={15} color={C.faint} />
       </Pressable> : null}
       {finishSummary && streakIntro === null ? (
-        <Pressable onPress={() => setFinishSummary(null)} style={s.introOverlay}>
-          <View style={{ alignItems: 'center', gap: 12 }}>
+        <View style={s.introOverlay}>
+          <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 12, paddingVertical: 24 }} showsVerticalScrollIndicator={false}>
             <View style={s.introRing}><Check size={44} color={LIME} strokeWidth={2.4} /></View>
             <Text style={s.introLabel}>WORKOUT SAVED</Text>
             <Text style={[s.detailTitle, { textAlign: 'center' }]}>{finishSummary.title}</Text>
             <Text style={s.body}>{finishSummary.mins} min · {finishSummary.sets} sets · {finishSummary.volume.toLocaleString()} kg volume</Text>
             <Text style={[s.hugeNum, { color: LIME }]}>+{finishSummary.pts} pts</Text>
             <Text style={s.rowName}>Streak now {finishSummary.newStreak} day{finishSummary.newStreak === 1 ? '' : 's'} — calendar ticked green.</Text>
-            <Text style={s.fine}>Tap to continue</Text>
-          </View>
-        </Pressable>) : null}
+            {/* Flex card — Strava-style story share, so progress is seen and friends pull you back */}
+            <View style={{ width: 260, borderRadius: 22, backgroundColor: '#0B0F0B', borderWidth: 1, borderColor: 'rgba(183,255,0,0.35)', padding: 20, gap: 6, marginTop: 8 }}>
+              <Text style={[s.rowFine, { color: LIME, fontWeight: '800' }]}>GYMFORGE · FLEX YOUR PROGRESS</Text>
+              <Text style={[s.cardTitle, { fontSize: 24 }]}>{finishSummary.title}</Text>
+              <Text style={s.body}>{finishSummary.volume.toLocaleString()} kg volume · {finishSummary.mins} min</Text>
+              <Text style={s.body}>{finishSummary.newStreak}-day streak · +{finishSummary.pts} Forge Points</Text>
+              <Text style={s.fine}>Every rep moves you forward.</Text>
+            </View>
+            <View style={{ width: 260, gap: 10 }}>
+              <Pressable style={{ backgroundColor: LIME, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}
+                onPress={async () => { try {
+                  const r = await shareFlexCard({ name: name || 'Friend', title: finishSummary.title, mins: finishSummary.mins, sets: finishSummary.sets, volume: finishSummary.volume, pts: finishSummary.pts, streak: finishSummary.newStreak, dateLabel: `${DAYS[TODAY.getDay()]} ${TODAY.getDate()} ${MONTHS[TODAY.getMonth()]}` });
+                  showToast(r === 'shared' ? 'FLEX CARD SHARED' : 'FLEX CARD DOWNLOADED · POST IT TO YOUR STORY');
+                } catch { showToast('SHARE CANCELLED'); } }}>
+                <Text style={{ color: '#101800', fontFamily: BODY, fontWeight: '800', fontSize: 15 }}>Flex on Instagram Story</Text>
+              </Pressable>
+              <Pressable style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderRadius: 14, paddingVertical: 13, alignItems: 'center' }}
+                onPress={async () => { try {
+                  await downloadFlexCard({ name: name || 'Friend', title: finishSummary.title, mins: finishSummary.mins, sets: finishSummary.sets, volume: finishSummary.volume, pts: finishSummary.pts, streak: finishSummary.newStreak, dateLabel: `${DAYS[TODAY.getDay()]} ${TODAY.getDate()} ${MONTHS[TODAY.getMonth()]}` });
+                  showToast('FLEX CARD DOWNLOADED · 1080×1920 STORY SIZE');
+                } catch { showToast('DOWNLOAD FAILED'); } }}>
+                <Text style={{ color: C.text, fontFamily: BODY, fontWeight: '700', fontSize: 15 }}>Download share card</Text>
+              </Pressable>
+              <Pressable onPress={() => setFinishSummary(null)} style={{ alignItems: 'center', paddingVertical: 6 }}>
+                <Text style={s.fine}>Done</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </View>) : null}
       {toast ? <View style={s.toast}><Text style={s.toastText}>{toast}</Text></View> : null}
       {coachOpen ? (
         <View style={s.coachPanel}>
