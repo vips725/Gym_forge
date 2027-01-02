@@ -36,11 +36,13 @@ const Stack = ({ x, y = 120, h = 130 }: any) => (
       fill={i === 0 ? FRAME_L : PAD} stroke={FRAME} strokeWidth={1} />))}</G>);
 
 type SceneFn = (p: number) => React.ReactNode;
+export type MuscleFocus = { label: string; pct: number };
 
-const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }> = {
+const SCENES: Record<string, { caption: string; target: string; focus: MuscleFocus[]; draw: SceneFn }> = {
   'peck-deck': {
     caption: 'Sit tall, forearms on the pads — bring the pads together like a hug, squeeze chest, open slow.',
     target: 'Chest',
+    focus: [{ label: 'Mid / inner chest', pct: 60 }, { label: 'Upper chest', pct: 15 }, { label: 'Front shoulders', pct: 15 }, { label: 'Biceps (helper)', pct: 10 }],
     draw: (p) => { const padX = lerp(98, 30, p), handY = 138;
       return (<G>
         <Path d="M52 282 L52 66 Q52 34 92 30 L268 30 Q308 34 308 66 L308 282" fill="none" stroke={FRAME} strokeWidth={13} />
@@ -65,6 +67,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'cable-fly': {
     caption: 'Pulleys at shoulder height, step forward — hug the cables together in front of your chest.',
     target: 'Chest',
+    focus: [{ label: 'Mid / lower chest', pct: 55 }, { label: 'Upper chest', pct: 20 }, { label: 'Front shoulders', pct: 15 }, { label: 'Core', pct: 10 }],
     draw: (p) => { const hx = lerp(114, 20, p), hy = lerp(104, 142, p);
       return (<G>
         <Rect x={16} y={36} width={30} height={246} rx={8} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -85,6 +88,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   bench: {
     caption: 'Lower the bar to mid-chest, press up. Feet planted, shoulder blades pinched into the bench.',
     target: 'Chest',
+    focus: [{ label: 'Mid chest', pct: 45 }, { label: 'Lower chest', pct: 20 }, { label: 'Upper chest', pct: 15 }, { label: 'Triceps + shoulders', pct: 20 }],
     draw: (p) => { const barY = lerp(128, 66, p);
       return (<G>
         <Rect x={52} y={196} width={236} height={17} rx={8} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -108,6 +112,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'incline-db': {
     caption: 'Bench at 30 degrees — press dumbbells up over your upper chest, lower slow to ear level.',
     target: 'Upper chest',
+    focus: [{ label: 'Upper chest', pct: 55 }, { label: 'Mid chest', pct: 15 }, { label: 'Front shoulders', pct: 18 }, { label: 'Triceps', pct: 12 }],
     draw: (p) => { const dy = lerp(112, 52, p), dx = lerp(96, 128, p);
       return (<G>
         <Path d="M70 262 L196 140" stroke={PAD} strokeWidth={22} strokeLinecap="round" />
@@ -129,6 +134,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'chest-press': {
     caption: 'Seat so handles sit at chest height — press forward, squeeze, return slow.',
     target: 'Chest',
+    focus: [{ label: 'Mid chest', pct: 45 }, { label: 'Lower chest', pct: 20 }, { label: 'Upper chest', pct: 15 }, { label: 'Triceps + shoulders', pct: 20 }],
     draw: (p) => { const hx = lerp(196, 272, p);
       return (<G>
         <Stack x={300} y={110} h={150} />
@@ -147,6 +153,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   dips: {
     caption: 'Grip the parallel bars, lean chest forward, lower slow, press up through palms.',
     target: 'Chest + triceps',
+    focus: [{ label: 'Lower chest', pct: 45 }, { label: 'Triceps', pct: 35 }, { label: 'Front shoulders', pct: 20 }],
     draw: (p) => { const by = lerp(0, 44, p);
       return (<G>
         <Line x1={104} y1={150} x2={104} y2={280} stroke={FRAME} strokeWidth={12} />
@@ -168,6 +175,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'lat-pull': {
     caption: 'Wide grip on the bar — pull it down to your upper chest, elbows down, squeeze your back.',
     target: 'Back (lats)',
+    focus: [{ label: 'Upper lats', pct: 40 }, { label: 'Lower lats', pct: 25 }, { label: 'Mid-back', pct: 20 }, { label: 'Biceps', pct: 15 }],
     draw: (p) => { const barY = lerp(58, 122, p);
       return (<G>
         <Rect x={158} y={18} width={44} height={26} rx={8} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -189,6 +197,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   row: {
     caption: 'Chest tall on the seat — pull the handle to your stomach, squeeze shoulder blades.',
     target: 'Back',
+    focus: [{ label: 'Mid-back', pct: 35 }, { label: 'Upper lats', pct: 25 }, { label: 'Lower lats', pct: 20 }, { label: 'Rear shoulders + biceps', pct: 20 }],
     draw: (p) => { const hx = lerp(268, 196, p), lean = lerp(10, -4, p);
       return (<G>
         <Stack x={306} y={130} h={130} />
@@ -209,6 +218,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   pushdown: {
     caption: 'Elbows pinned to your sides — push the rope down until arms are straight, squeeze triceps.',
     target: 'Triceps',
+    focus: [{ label: 'Triceps (outer head)', pct: 45 }, { label: 'Triceps (inner head)', pct: 35 }, { label: 'Triceps (long head)', pct: 20 }],
     draw: (p) => { const hy = lerp(128, 196, p), hx = lerp(216, 228, p);
       return (<G>
         <Rect x={262} y={30} width={34} height={252} rx={9} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -228,6 +238,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'leg-press': {
     caption: 'Feet high on the plate — push the sled away, knees soft at the top, never lock out hard.',
     target: 'Legs',
+    focus: [{ label: 'Quads (front thigh)', pct: 55 }, { label: 'Glutes', pct: 25 }, { label: 'Hamstrings', pct: 12 }, { label: 'Calves', pct: 8 }],
     draw: (p) => { const sx = lerp(238, 292, p), sy = lerp(128, 92, p);
       return (<G>
         <Path d="M84 268 L318 84" stroke={FRAME} strokeWidth={10} strokeLinecap="round" opacity={0.7} />
@@ -249,6 +260,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   curl: {
     caption: 'Elbows at your sides — curl dumbbells up, squeeze biceps, lower slow.',
     target: 'Biceps',
+    focus: [{ label: 'Biceps', pct: 70 }, { label: 'Forearms', pct: 20 }, { label: 'Front shoulders', pct: 10 }],
     draw: (p) => { const hy = lerp(196, 118, p), hx = lerp(128, 142, p);
       return (<G>
         <Limb a={[168, 198]} b={[158, 240]} w={18} /><Limb a={[158, 240]} b={[156, 280]} w={14} c={SKIN_D} />
@@ -267,6 +279,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   ohp: {
     caption: 'Bar at chin height — press straight overhead, ribs down, glutes tight.',
     target: 'Shoulders',
+    focus: [{ label: 'Front shoulders', pct: 45 }, { label: 'Side shoulders', pct: 25 }, { label: 'Triceps', pct: 20 }, { label: 'Upper chest', pct: 10 }],
     draw: (p) => { const barY = lerp(104, 38, p);
       return (<G>
         <Limb a={[168, 200]} b={[160, 242]} w={18} /><Limb a={[160, 242]} b={[158, 280]} w={14} c={SKIN_D} />
@@ -286,6 +299,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   lateral: {
     caption: 'Slight elbow bend — raise dumbbells out to shoulder height like wings, lower slow.',
     target: 'Side shoulders',
+    focus: [{ label: 'Side shoulders', pct: 70 }, { label: 'Front shoulders', pct: 15 }, { label: 'Upper traps', pct: 15 }],
     draw: (p) => { const hx = lerp(124, 66, p), hy = lerp(200, 112, p);
       return (<G>
         <Limb a={[168, 198]} b={[160, 240]} w={18} /><Limb a={[160, 240]} b={[158, 280]} w={14} c={SKIN_D} />
@@ -302,6 +316,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   deadlift: {
     caption: 'Hips back, flat back — push the floor away and stand tall with the bar close to your legs.',
     target: 'Glutes + back',
+    focus: [{ label: 'Glutes', pct: 35 }, { label: 'Hamstrings', pct: 30 }, { label: 'Lower back', pct: 20 }, { label: 'Upper back + grip', pct: 15 }],
     draw: (p) => { const hipY = lerp(168, 138, p), barY = lerp(258, 196, p), lean = lerp(52, 6, p);
       return (<G>
         <Limb a={[150, hipY + 30]} b={[140, 232]} w={20} /><Limb a={[140, 232]} b={[142, 280]} w={15} c={SKIN_D} />
@@ -321,6 +336,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   squat: {
     caption: 'Sit hips back like a chair, knees over toes, drive through heels to stand.',
     target: 'Legs + glutes',
+    focus: [{ label: 'Quads (front thigh)', pct: 50 }, { label: 'Glutes', pct: 30 }, { label: 'Hamstrings', pct: 10 }, { label: 'Core', pct: 10 }],
     draw: (p) => { const hipY = lerp(150, 196, p), hipX = lerp(180, 150, p);
       return (<G>
         <Limb a={[hipX, hipY]} b={[206, lerp(214, 222, p)]} w={21} />
@@ -339,6 +355,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   lunge: {
     caption: 'Long step forward, drop straight down, front knee over toes, push back up.',
     target: 'Legs + glutes',
+    focus: [{ label: 'Quads (front thigh)', pct: 45 }, { label: 'Glutes', pct: 35 }, { label: 'Hamstrings', pct: 10 }, { label: 'Calves + core', pct: 10 }],
     draw: (p) => { const hipY = lerp(150, 186, p);
       return (<G>
         <Limb a={[176, hipY]} b={[232, lerp(208, 224, p)]} w={21} />
@@ -358,6 +375,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   bridge: {
     caption: 'Lie on your back, push through heels, lift hips and squeeze glutes at the top.',
     target: 'Glutes',
+    focus: [{ label: 'Glutes', pct: 65 }, { label: 'Hamstrings', pct: 20 }, { label: 'Core', pct: 15 }],
     draw: (p) => { const hipY = lerp(246, 196, p);
       return (<G>
         <Rect x={30} y={262} width={300} height={14} rx={7} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -372,6 +390,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'hip-thrust': {
     caption: 'Upper back on the bench, bar on hips — drive hips up, chin tucked, squeeze glutes.',
     target: 'Glutes',
+    focus: [{ label: 'Glutes', pct: 70 }, { label: 'Hamstrings', pct: 15 }, { label: 'Quads', pct: 15 }],
     draw: (p) => { const hipY = lerp(222, 176, p);
       return (<G>
         <Rect x={36} y={168} width={104} height={18} rx={8} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -391,6 +410,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   'wall-push': {
     caption: 'Hands on the wall at shoulder height — lean in slow, push away strong.',
     target: 'Chest',
+    focus: [{ label: 'Mid chest', pct: 45 }, { label: 'Lower chest', pct: 15 }, { label: 'Triceps', pct: 25 }, { label: 'Front shoulders', pct: 15 }],
     draw: (p) => { const lean = lerp(14, 30, p);
       return (<G>
         <Rect x={292} y={30} width={30} height={252} rx={8} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -409,6 +429,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   march: {
     caption: 'Stand tall, lift knees to hip height, swing opposite arm — steady easy pace.',
     target: 'Legs + heart',
+    focus: [{ label: 'Hip flexors', pct: 35 }, { label: 'Quads', pct: 25 }, { label: 'Calves', pct: 20 }, { label: 'Core', pct: 20 }],
     draw: (p) => { const k = Math.sin(p * Math.PI);
       return (<G>
         <Limb a={[168, 196]} b={[196, 196 - 52 * k]} w={20} />
@@ -424,6 +445,7 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   plank: {
     caption: 'Forearms down, body one straight line, glutes tight — breathe steady.',
     target: 'Core',
+    focus: [{ label: 'Core (abs)', pct: 55 }, { label: 'Obliques (side core)', pct: 20 }, { label: 'Shoulders', pct: 15 }, { label: 'Glutes', pct: 10 }],
     draw: (p) => { const sag = Math.sin(p * Math.PI) * 4;
       return (<G>
         <Rect x={24} y={258} width={312} height={14} rx={7} fill={PAD} stroke={FRAME} strokeWidth={2} />
@@ -437,10 +459,43 @@ const SCENES: Record<string, { caption: string; target: string; draw: SceneFn }>
   },
 };
 
+
+// Muscle-focus breakdown drawn INSIDE the scene card: which part of the
+// muscle does most work (upper vs lower chest, upper vs lower lats...).
+// Percentages are estimated share of effort for a beginner, not a lab
+// measurement — they always add up to 100.
+function FocusPanel({ focus }: { focus: MuscleFocus[] }) {
+  const top = 292, rowH = 17;
+  return (
+    <G>
+      <Rect x={10} y={top} width={340} height={26 + focus.length * rowH} rx={12}
+        fill="#17171B" stroke="#2C2C33" strokeWidth={1.5} />
+      <SvgText x={22} y={top + 18} fill="#FFFFFF" fontSize={10.5} fontWeight="800" letterSpacing={1.6}>
+        MUSCLE FOCUS %</SvgText>
+      <SvgText x={338} y={top + 18} fill="#8E8E96" fontSize={9} fontWeight="700" textAnchor="end">
+        est. share of effort</SvgText>
+      {focus.map((f, i) => {
+        const y = top + 30 + i * rowH;
+        const main = i === 0;
+        return (
+          <G key={f.label}>
+            <SvgText x={22} y={y + 9} fill={main ? '#FF7A00' : '#C9C9CF'} fontSize={10.5}
+              fontWeight={main ? '800' : '600'}>{f.label}</SvgText>
+            <Rect x={196} y={y} width={104} height={9} rx={4.5} fill="#2C2C33" />
+            <Rect x={196} y={y} width={Math.max(9, (104 * f.pct) / 100)} height={9} rx={4.5}
+              fill={main ? MUSCLE : MUSCLE2} opacity={main ? 1 : 0.55} />
+            <SvgText x={338} y={y + 9} fill="#FFFFFF" fontSize={11} fontWeight="800"
+              textAnchor="end">{f.pct}%</SvgText>
+          </G>);
+      })}
+    </G>);
+}
+
 export const SCENE_CAPTION = (id: string) => SCENES[id]?.caption || '';
 export const SCENE_TARGET = (id: string) => SCENES[id]?.target || '';
+export const SCENE_FOCUS = (id: string): MuscleFocus[] => SCENES[id]?.focus || [];
 
-export function ExerciseScene({ id, name, height = 300 }: { id: string; name: string; height?: number }) {
+export function ExerciseScene({ id, name, height = 372 }: { id: string; name: string; height?: number }) {
   const [t, setT] = useState(0);
   useEffect(() => { const iv = setInterval(() => setT((v) => (v + 0.016) % 2), 40); return () => clearInterval(iv); }, []);
   const raw = t < 1 ? t : 2 - t;
@@ -448,10 +503,11 @@ export function ExerciseScene({ id, name, height = 300 }: { id: string; name: st
   const scene = SCENES[id] || SCENES.squat;
   return (
     <View>
-      <Svg width="100%" height={height} viewBox="0 0 360 300">
-        <Rect x={0} y={0} width={360} height={300} rx={18} fill="#101013" />
+      <Svg width="100%" height={height} viewBox={`0 0 360 ${318 + scene.focus.length * 17}`}>
+        <Rect x={0} y={0} width={360} height={318 + scene.focus.length * 17} rx={18} fill="#101013" />
         <Floor />
         {scene.draw(p)}
+        <FocusPanel focus={scene.focus} />
       </Svg>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingHorizontal: 4 }}>
         {['START', 'MID', 'END'].map((l, i) => (
