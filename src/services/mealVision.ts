@@ -21,6 +21,16 @@ export const FOOD_DB: FoodItem[] = [
   { id: 'milk', name: 'Milk (1 glass)', kcal: 150, protein: 8, carbs: 12, fat: 8, unit: 'glass' },
   { id: 'curd', name: 'Curd (1 bowl)', kcal: 120, protein: 6, carbs: 9, fat: 6, unit: 'bowl' },
   { id: 'salad', name: 'Salad (1 bowl)', kcal: 60, protein: 2, carbs: 10, fat: 1, unit: 'bowl' },
+  { id: 'rajma', name: 'Rajma (1 bowl)', kcal: 230, protein: 12, carbs: 34, fat: 5, unit: 'bowl' },
+  { id: 'chole', name: 'Chole (1 bowl)', kcal: 260, protein: 11, carbs: 36, fat: 8, unit: 'bowl' },
+  { id: 'poha', name: 'Poha (1 plate)', kcal: 280, protein: 6, carbs: 48, fat: 7, unit: 'plate' },
+  { id: 'upma', name: 'Upma (1 plate)', kcal: 300, protein: 7, carbs: 45, fat: 10, unit: 'plate' },
+  { id: 'paratha', name: 'Aloo Paratha (1 pc)', kcal: 320, protein: 7, carbs: 42, fat: 14, unit: 'pc' },
+  { id: 'biryani', name: 'Chicken Biryani (1 plate)', kcal: 650, protein: 32, carbs: 78, fat: 22, unit: 'plate' },
+  { id: 'sprouts', name: 'Sprouts Chaat (1 bowl)', kcal: 180, protein: 11, carbs: 28, fat: 3, unit: 'bowl' },
+  { id: 'whey', name: 'Whey Shake (1 scoop)', kcal: 120, protein: 24, carbs: 3, fat: 2, unit: 'scoop' },
+  { id: 'peanut', name: 'Peanuts (30g)', kcal: 170, protein: 8, carbs: 5, fat: 14, unit: 'handful' },
+  { id: 'oats', name: 'Oats + Milk (1 bowl)', kcal: 320, protein: 13, carbs: 48, fat: 8, unit: 'bowl' },
 ];
 
 export const PORTIONS = [
@@ -29,12 +39,16 @@ export const PORTIONS = [
   { id: 'large', label: 'LARGE', mult: 1.4 },
 ] as const;
 
-// Demo estimator: suggests likely items; user confirms what is actually in
-// the photo. Swap the body for a real vision API call when a key exists.
-export async function estimateMealFromPhoto(_photoUri: string): Promise<MealEstimate> {
-  await new Promise((r) => setTimeout(r, 900)); // scanning feel
-  const pick = ['rice', 'dal', 'roti', 'paneer', 'salad', 'curd'];
-  return { items: FOOD_DB.filter((f) => pick.includes(f.id)), source: 'demo-suggestions' };
+// Demo scanner: filename keywords first (egg.jpg, biryani.png...), else a
+// common home-plate suggestion set. User confirms/edits every item and
+// quantity before logging — totals math is real, recognition is demo.
+export async function estimateMealFromPhoto(_photoUri: string, fileName = ''): Promise<MealEstimate> {
+  await new Promise((r) => setTimeout(r, 1400)); // scanning feel
+  const n = fileName.toLowerCase();
+  const hits = FOOD_DB.filter((f) => n.includes(f.id) || n.includes(f.name.split(' ')[0].toLowerCase()));
+  const pick = hits.length ? [...hits.map((f) => f.id), 'salad', 'curd']
+    : ['rice', 'dal', 'roti', 'paneer', 'salad', 'curd'];
+  return { items: FOOD_DB.filter((f) => [...new Set(pick)].includes(f.id)), source: 'demo-suggestions' };
 }
 
 export function mealTotals(items: FoodItem[], portionMult: number) {

@@ -106,3 +106,23 @@ muscle change is estimated from logged data. No keys are in this repo.
   check-ins/chat/PRs; presence + typing via ephemeral socket events;
   XP/points awarded server-side in a transaction so they cannot be faked;
   push notifications (FCM/APNs) for nudges when the app is closed.
+
+## Refinements (Jan 2, pre-interview)
+- **Food scanner**: camera/upload scan frame, item confirmation with quantity
+  steppers, portion size, food-database search (22 Indian foods), meal delete.
+  Demo scanner suggests items (filename-aware); user confirms — totals are real.
+- **Beginner session choice**: Muscle Building vs Cardio Burn, different moves.
+- **Weight log**: one entry/day (re-log updates), +/- steppers, delete, delta.
+- **Rewards**: new drop of 4 every Monday (real-date rotation), next-week preview.
+- **Form a Team** (left TEAM button, Coach on right): name team, pick friends,
+  weekly goal, join by code, Duolingo-style friend codes.
+- **Streak restore that works**: missed day puts streak at risk; Comeback
+  session restores it (+1), freeze protects it, calendar marks restored days.
+  "Demo: simulate missed day" button shows the flow live.
+- **Personal records**: beat a starter record and it becomes YOUR PR with date,
+  updated live when a set is ticked.
+- **Playbook**: daily missions with claimable points, weekly boss, adventure
+  shuffle, streak rescue center, tappable plan days.
+- **Persistence**: meals, weight, PRs, streak/restored days, team, points,
+  missions and plan all save to the device database (localStorage) and survive
+  reload. Cloud backend plugs into the same storage seam (see table above).

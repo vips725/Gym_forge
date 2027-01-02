@@ -28,6 +28,10 @@ export const LIBRARY: LibExercise[] = [
   { id: 'hip-thrust', name: 'Hip Thrust', muscle: 'Glutes', equipment: 'Barbell', prevWeight: 60, prevReps: 10, pr: 90 },
   { id: 'march', name: 'March in Place', muscle: 'Core', equipment: 'Bodyweight', prevWeight: 0, prevReps: 2, pr: 5, detailIdx: 3 },
   { id: 'plank', name: 'Plank', muscle: 'Core', equipment: 'Bodyweight', prevWeight: 0, prevReps: 45, pr: 90 },
+  { id: 'jumping-jacks', name: 'Jumping Jacks', muscle: 'Legs', equipment: 'Bodyweight · Cardio', prevWeight: 0, prevReps: 30, pr: 60 },
+  { id: 'high-knees', name: 'High Knees', muscle: 'Legs', equipment: 'Bodyweight · Cardio', prevWeight: 0, prevReps: 40, pr: 80 },
+  { id: 'mountain-climber', name: 'Mountain Climbers', muscle: 'Core', equipment: 'Bodyweight · Cardio', prevWeight: 0, prevReps: 30, pr: 60 },
+  { id: 'step-touch', name: 'Step Touch + Reach', muscle: 'Core', equipment: 'Bodyweight · Cardio', prevWeight: 0, prevReps: 40, pr: 80 },
 ];
 export type Routine = { id: string; name: string; day: string; exerciseIds: string[]; ring: number };
 export const ROUTINES: Routine[] = [
@@ -92,13 +96,27 @@ export const EX_ACTIVATION: Record<string, [string, number][]> = {
   'hip-thrust': [['Glutes', 100], ['Legs', 72], ['Core', 40]],
   march: [['Legs', 78], ['Core', 64], ['Glutes', 52]],
   plank: [['Core', 100], ['Shoulders', 56], ['Glutes', 42]],
+  'jumping-jacks': [['Legs', 92], ['Shoulders', 70], ['Core', 48]],
+  'high-knees': [['Legs', 100], ['Core', 72], ['Glutes', 60]],
+  'mountain-climber': [['Core', 100], ['Legs', 78], ['Shoulders', 62]],
+  'step-touch': [['Legs', 76], ['Core', 64], ['Shoulders', 58]],
 };
 // Last 6 sessions top-set kg (demo history; today's logged set appends live).
 export const kgHistory = (ex: LibExercise): number[] => {
   const top = ex.prevWeight || ex.pr || 10;
   return [0.72, 0.78, 0.82, 0.88, 0.94, 1].map((f) => Math.round(top * f * 2) / 2);
 };
+export const BEGINNER_MODES = {
+  muscle: { label: 'Muscle Building', mins: 15, exerciseIds: ['squat', 'wall-push', 'bridge', 'plank'],
+    note: 'Slow reps, squeeze the muscle. Strength first, no jumping.' },
+  cardio: { label: 'Cardio Burn', mins: 12, exerciseIds: ['march', 'step-touch', 'jumping-jacks', 'high-knees'],
+    note: 'Keep moving, breathe hard, low impact options always allowed.' },
+} as const;
 export const EX_FORM: Record<string, string[]> = {
+  'jumping-jacks': ['Stand tall, feet together, arms by your sides.', 'Jump feet wide while arms reach overhead.', 'Land soft on the front of your feet.', 'Low impact: step one foot out at a time.'],
+  'high-knees': ['March fast, lifting knees toward hip height.', 'Pump opposite arm with each knee.', 'Stay tall — do not lean back.', 'Slow it down if form breaks; speed comes later.'],
+  'mountain-climber': ['Hands under shoulders, body in one straight line.', 'Drive one knee to chest, then switch fast.', 'Hips stay level, core tight.', 'Step instead of run for the easy version.'],
+  'step-touch': ['Step right, touch left foot beside it, reach arms up.', 'Step left and repeat — find a rhythm.', 'Add a small bounce when it feels easy.', 'Smile. Cardio you enjoy is cardio you repeat.'],
   'peck-deck': ['Seat set so handles sit at chest height.', 'Back flat on pad, chest tall, slight bend in elbows.',
     'Bring handles together in a wide hug — squeeze chest 1 second.', 'Open slowly until you feel a gentle chest stretch. Do not slam the stack.'],
   'cable-fly': ['Pulleys at shoulder height, one step forward, split stance.', 'Soft elbows, arms wide like hugging a tree.',
